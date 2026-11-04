@@ -48,8 +48,8 @@ in
         mcp-server = hprev.callCabal2nix "mcp-server" (prev.fetchFromGitHub {
           owner = "collinarnett";
           repo = "haskell-mcp-server";
-          rev = "af15fc736073ac2ed0d16f382b76db9cdc590e75";
-          hash = "sha256-tolMEGXH5ao6Ay9ePpKVuj0j3ALa6fDuLDHhttQDYL4=";
+          rev = "b8f08c9241590db7b46637e4c9b854ec77beee93";
+          hash = "sha256-eHqiIzPKkaXW5yQwXr8baGkrEeZ3LfvPWWnM5gmVXbQ=";
         }) { };
       };
   };
