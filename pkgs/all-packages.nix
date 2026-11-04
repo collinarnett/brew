@@ -11,6 +11,17 @@ let
 in
 {
   appgate-sdp = prev.callPackage ./appgate-sdp.nix { }; # fixes RPATH/LD_LIBRARY_PATH over upstream
+  # 0.13.0 forwards each server's instructions to clients; 0.12.0 drops
+  # them. Drop this override once nixpkgs ships 0.13.0 or later.
+  mcp-proxy = prev.mcp-proxy.overrideAttrs (old: rec {
+    version = "0.13.0";
+    src = prev.fetchFromGitHub {
+      owner = "sparfenyuk";
+      repo = "mcp-proxy";
+      tag = "v${version}";
+      hash = "sha256-o2qQX1GnU6sxYCxhb0absGrgTq4fYRV4rFZExm/BwvU=";
+    };
+  });
   monica-mcp = prev.callPackage ./monica-mcp.nix { };
   proton-cal = prev.callPackage ./proton-cal.nix { };
   bypass-paywalls-clean = prev.callPackage ./bypass-paywalls-clean.nix { };
