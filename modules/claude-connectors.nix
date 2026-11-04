@@ -315,6 +315,9 @@
                 (lib.getExe pkgs.mcp-proxy)
                 "--host=127.0.0.1"
                 "--port=${toString bridgePort}"
+                # claude.ai opens a connection with requests that carry no
+                # MCP session, and a stateful bridge refuses them with 400.
+                "--stateless"
                 "--named-server-config=${bridgeConfig}"
               ];
               Restart = "on-failure";
