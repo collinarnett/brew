@@ -14,8 +14,7 @@ import SignalMcp.Store (openWritable)
 
 data Mode
   = Ingest
-  | ReadServer
-  | SendServer
+  | Serve
   | ImportDesktop FilePath
 
 main :: IO ()
@@ -29,12 +28,14 @@ main = do
       _ -> usage
   config <- loadConfig configPath >>= either (die . renderConfigError) pure
   case mode of
-    ReadServer -> do
+    Serve -> do
       history <- Read.historyAt (cfgDatabase config)
-      serve "signal" Read.instructions Read.listTools (Read.callTool history)
-    SendServer -> do
       store <- openWritable (cfgDatabase config)
-      serve "signal-send" Send.instructions Send.listTools (Send.callTool (cfgDaemon config) store)
+      let sendTools = map toolDefinitionName Send.listTools
+          callTool session toolName
+            | toolName `elem` sendTools = Send.callTool (cfgDaemon config) store session toolName
+            | otherwise = Read.callTool history session toolName
+      serve (Read.instructions <> " " <> Send.instructions) (Read.listTools <> Send.listTools) callTool
     Ingest -> openWritable (cfgDatabase config) >>= ingest (cfgDaemon config)
     ImportDesktop desktopDir -> do
       (added, held) <- openWritable (cfgDatabase config) >>= importDesktop desktopDir
@@ -42,16 +43,15 @@ main = do
   where
     parseMode = \case
       "ingest" -> pure Ingest
-      "read" -> pure ReadServer
-      "send" -> pure SendServer
+      "serve" -> pure Serve
       _ -> usage
     usage =
       die
-        "Usage: signal-mcp (ingest | read | send) [config.toml]\n\
+        "Usage: signal-mcp (ingest | serve) [config.toml]\n\
         \       signal-mcp import-desktop SIGNAL_DESKTOP_DIR [config.toml]"
-    serve name serverInstructions toolList handler =
+    serve serverInstructions toolList handler =
       runMcpServerStdio
-        McpServerInfo {serverName = name, serverVersion = "0.1.0.0", serverInstructions = serverInstructions}
+        McpServerInfo {serverName = "signal", serverVersion = "0.1.0.0", serverInstructions = serverInstructions}
         McpServerHandlers
           { prompts = Nothing
           , resources = Nothing

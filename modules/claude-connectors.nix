@@ -58,7 +58,6 @@
         calendar = "proton-calendar";
         monica = "monica";
         signal = "signal";
-        signal-send = "signal-send";
         walmart = "walmart";
         grocy = "grocy";
       };

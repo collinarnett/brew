@@ -1,7 +1,7 @@
--- | Configuration. One file serves all three modes; the read server uses
--- only the database, so it starts without a daemon to talk to. Nothing is
--- read from the environment: an MCP client may start the servers with
--- almost none of it.
+-- | Configuration. One file serves every mode; reading the history needs
+-- only the database, so the server starts without a daemon to talk to.
+-- Nothing is read from the environment: an MCP client may start the server
+-- with almost none of it.
 module SignalMcp.Config
   ( Config (..)
   , DaemonSettings (..)
@@ -30,7 +30,7 @@ data Config = Config
   }
   deriving stock (Eq, Show)
 
--- | What the ingester and the send server need to reach signal-cli.
+-- | What the ingester and signal_send need to reach signal-cli.
 data DaemonSettings = DaemonSettings
   { daemonSocket :: FilePath
   , daemonAccount :: Maybe Account

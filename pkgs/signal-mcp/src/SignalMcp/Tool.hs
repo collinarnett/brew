@@ -1,4 +1,4 @@
--- | What the read and send servers share: argument decoding and turning
+-- | What the read and send tools share: argument decoding and turning
 -- failures into tool errors.
 module SignalMcp.Tool
   ( Arguments

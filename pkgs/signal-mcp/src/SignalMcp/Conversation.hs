@@ -1,5 +1,5 @@
 -- | Who a message belongs to. A conversation id is the one string the read
--- and send servers share: the reader lists them, the sender takes them back.
+-- and send tools share: the readers list them, signal_send takes them back.
 module SignalMcp.Conversation
   ( ServiceId
   , serviceIdText

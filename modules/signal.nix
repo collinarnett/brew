@@ -15,14 +15,7 @@
       # too little environment to find the runtime directory.
       socketPath = "${config.xdg.stateHome}/signal-cli/socket";
       configPath = "${config.xdg.configHome}/signal-mcp/config.toml";
-      signalMcp = mode: {
-        command = lib.getExe pkgs.signal-mcp;
-        args = [
-          mode
-          configPath
-        ];
-      };
-      tool = server: name: "mcp__plugin_hm_${server}__${name}";
+      tool = name: "mcp__plugin_hm_signal__${name}";
     in
     {
       options.brew.signal = {
@@ -105,20 +98,23 @@
           Install.WantedBy = [ "default.target" ];
         };
 
-        programs.mcp.servers = {
-          signal = signalMcp "read";
-          signal-send = signalMcp "send";
+        programs.mcp.servers.signal = {
+          command = lib.getExe pkgs.signal-mcp;
+          args = [
+            "serve"
+            configPath
+          ];
         };
         # Messages are written by other people and read in the same session
         # as everything else, so nothing goes out without the owner seeing it.
         programs.claude-code.settings.permissions = {
-          allow = map (tool "signal") [
+          allow = map tool [
             "signal_list_conversations"
             "signal_read_conversation"
             "signal_search"
             "signal_find"
           ];
-          ask = [ (tool "signal-send" "signal_send") ];
+          ask = [ (tool "signal_send") ];
         };
       };
     };

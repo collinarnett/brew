@@ -1,6 +1,6 @@
 -- | The message history in SQLite. signal-cli keeps no history of its own,
 -- so this file is the only record of what was said; the ingester writes it
--- and the read server opens it with writes refused.
+-- and the read tools open it with writes refused.
 module SignalMcp.Store
   ( Store
   , openWritable
@@ -49,8 +49,8 @@ newtype Store = Store (MVar Connection)
 usingStore :: Store -> (Connection -> IO a) -> IO a
 usingStore (Store conn) = withMVar conn
 
--- | Opens the history for the ingester and the send server, creating it on
--- first use.
+-- | Opens the history for the ingester and for recording sent messages,
+-- creating it on first use.
 openWritable :: FilePath -> IO Store
 openWritable path = do
   conn <- open path

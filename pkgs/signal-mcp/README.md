@@ -4,22 +4,24 @@ Signal message history and sending for MCP clients, on top of
 [signal-cli](https://github.com/AsamK/signal-cli)'s daemon. signal-cli keeps no
 message history, so this package records one.
 
-One executable runs in three modes:
+One executable runs in two modes:
 
 - `signal-mcp ingest` subscribes to the daemon's received messages and writes
   each one into a SQLite history. That includes messages the account sends
   from its other devices, along with edits, remote deletes and reactions.
   Run it as a long-lived service.
-- `signal-mcp read` is an MCP server over the history. It opens the database
-  with writes refused and never connects to signal-cli.
+- `signal-mcp serve` is an MCP server over the history and the daemon. The
+  read tools open the database with writes refused and never connect to
+  signal-cli.
   - `signal_list_conversations` lists conversations, most recent first.
   - `signal_read_conversation` reads one conversation, newest first, paged by
     `before`.
   - `signal_search` runs a full-text search for messages containing every
     word.
   - `signal_find` finds people and groups by name.
-- `signal-mcp send` is an MCP server with one tool, `signal_send`. It sends a
-  text message to a conversation id and adds it to the history.
+  - `signal_send` sends a text message to a conversation id and adds it to
+    the history. Clients that let tools be gated one by one should ask before
+    each call.
 
 Disappearing messages are deleted from the history when their timer, counted
 from the time they were sent, runs out. View-once messages are recorded without

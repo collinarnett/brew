@@ -1,6 +1,6 @@
--- | The send server: one tool, which delivers a text message through the
--- daemon and adds it to the history, since signal-cli reports nothing back
--- about messages this device sends.
+-- | The send tool, which delivers a text message through the daemon and
+-- adds it to the history, since signal-cli reports nothing back about
+-- messages this device sends.
 module SignalMcp.Send
   ( instructions
   , listTools
@@ -21,7 +21,7 @@ import SignalMcp.Tool
 
 instructions :: Text
 instructions =
-  "Sends Signal messages as the owner. Every message goes to real people\
+  "signal_send sends as the owner. Every message goes to real people\
   \ immediately and cannot be recalled from here, so send only text the\
   \ owner asked for, to the conversation they meant."
 
@@ -31,7 +31,7 @@ listTools =
       "signal_send"
       "Send a message"
       "Send a text message, as the owner, to a person or group. Delivery is immediate."
-      [ textProperty "conversation" "A conversation id from the read server's signal_list_conversations or signal_find."
+      [ textProperty "conversation" "A conversation id from signal_list_conversations or signal_find."
       , textProperty "message" "The text to send."
       ]
       ["conversation", "message"]
