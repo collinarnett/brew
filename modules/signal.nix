@@ -32,8 +32,12 @@
         '';
       };
       config = lib.mkIf cfg.enable {
-        # Linking (signal-cli link) and account maintenance run by hand.
-        home.packages = [ pkgs.signal-cli ];
+        # Linking (signal-cli link), account maintenance and
+        # signal-mcp import-desktop run by hand.
+        home.packages = with pkgs; [
+          signal-cli
+          signal-mcp
+        ];
 
         # The socket is the daemon's only access control: only the user may
         # connect to it.

@@ -1,0 +1,25 @@
+{
+  "conversations": [
+    {"id": "conv-ana", "type": "private", "serviceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "e164": "+15555550101", "groupId": null, "groupVersion": null, "name": "Ana Lima", "profileFullName": "Ana"},
+    {"id": "conv-self", "type": "private", "serviceId": "0b5c1c43-4a5e-4b3e-9c6e-6d1b0f6f1a01", "e164": null, "groupId": null, "groupVersion": null, "name": null, "profileFullName": "Owner"},
+    {"id": "conv-old", "type": "private", "serviceId": null, "e164": "+15555550104", "groupId": null, "groupVersion": null, "name": "Old Friend", "profileFullName": null},
+    {"id": "conv-pni", "type": "private", "serviceId": "PNI:3d7e3e65-6c70-4d50-9e80-8f3d2f803c03", "e164": null, "groupId": null, "groupVersion": null, "name": null, "profileFullName": null},
+    {"id": "conv-climb", "type": "group", "serviceId": null, "e164": null, "groupId": "Pmpi+EfPWmsxiomLe9Nx2XF9HOE483p6iKiFj65iMwI=", "groupVersion": 2, "name": "Climbing", "profileFullName": null},
+    {"id": "conv-v1", "type": "group", "serviceId": null, "e164": null, "groupId": "AAAAAAAAAAAAAAAAAAAAAA==", "groupVersion": 1, "name": "Migrated", "profileFullName": null}
+  ],
+  "messages": [
+    {"id": "m1", "conversationId": "conv-ana", "type": "incoming", "sent_at": 1582242282000, "sourceServiceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "source": "+15555550101", "body": "lunch tomorrow?", "expireTimer": null, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": "[{\"emoji\":\"👍\",\"fromId\":\"conv-self\",\"targetTimestamp\":1582242282000,\"timestamp\":1582242290000}]"},
+    {"id": "m2", "conversationId": "conv-ana", "type": "outgoing", "sent_at": 1582242300000, "sourceServiceId": null, "source": null, "body": "yes, noon", "expireTimer": null, "isViewOnce": null, "quoteAuthor": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "quoteId": 1582242282000, "quoteText": "lunch tomorrow?", "edited": 1, "deleted": 0, "reactions": null},
+    {"id": "m3", "conversationId": "conv-climb", "type": "incoming", "sent_at": 1700000000000, "sourceServiceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "source": null, "body": null, "expireTimer": 0, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": null},
+    {"id": "m4", "conversationId": "conv-old", "type": "incoming", "sent_at": 1600000000000, "sourceServiceId": null, "source": "+15555550104", "body": "from before uuids", "expireTimer": null, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": null},
+    {"id": "m5", "conversationId": "conv-ana", "type": "incoming", "sent_at": 1700000001000, "sourceServiceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "source": null, "body": "secret photo", "expireTimer": null, "isViewOnce": 1, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": null},
+    {"id": "m6", "conversationId": "conv-ana", "type": "incoming", "sent_at": 1700000002000, "sourceServiceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "source": null, "body": "", "expireTimer": null, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 1, "reactions": null},
+    {"id": "m7", "conversationId": "conv-ana", "type": "incoming", "sent_at": 1700000003000, "sourceServiceId": "1c6d2d54-5b6f-4c4f-8d7f-7e2c1f7f2b02", "source": null, "body": "gone in a minute", "expireTimer": 60, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": null},
+    {"id": "m8", "conversationId": "conv-v1", "type": "incoming", "sent_at": 1500000000000, "sourceServiceId": null, "source": "+15555550104", "body": "v1 group", "expireTimer": null, "isViewOnce": 0, "quoteAuthor": null, "quoteId": null, "quoteText": null, "edited": 0, "deleted": 0, "reactions": null}
+  ],
+  "attachments": [
+    {"messageId": "m3", "attachmentType": "attachment", "contentType": "image/jpeg", "fileName": "wall.jpg", "size": 20480},
+    {"messageId": "m3", "attachmentType": "sticker", "contentType": "image/webp", "fileName": null, "size": 1000},
+    {"messageId": "m5", "attachmentType": "attachment", "contentType": "image/jpeg", "fileName": null, "size": 5}
+  ]
+}

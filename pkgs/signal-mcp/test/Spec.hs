@@ -3,12 +3,14 @@ module Main (main) where
 import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as Aeson
+import Data.Aeson.Types qualified as Aeson.Types
 import Data.ByteString.Lazy qualified as LBS
 import Data.ByteString.Lazy.Char8 qualified as LBC
 import Data.Foldable (foldlM)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Maybe (isNothing, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
@@ -22,6 +24,7 @@ import Test.Tasty.Golden (findByExtension, goldenVsString)
 import Test.Tasty.Hedgehog (testProperty)
 
 import SignalMcp.Conversation
+import SignalMcp.Desktop
 import SignalMcp.Envelope
 import SignalMcp.Store
 
@@ -35,6 +38,8 @@ main = do
       , testGroup "envelope events" envelopeProperties
       , testGroup "envelope golden" (map envelopeGolden envelopes)
       , testGroup "store" storeProperties
+      , testGroup "desktop import" desktopProperties
+      , desktopGolden
       ]
 
 -- Ids ---------------------------------------------------------------------
@@ -420,3 +425,116 @@ storeProperties =
     allConversations = map Direct uuids <> map Group groups
     conversationsIn model = Map.keys (Map.fromList [(messageConversation (storedMessage s), ()) | s <- Map.elems (modelMessages model)]) <> allConversations
 
+
+-- Desktop import ------------------------------------------------------------
+
+selfId :: ServiceId
+selfId = head' uuids
+  where
+    head' = \case
+      sid : _ -> sid
+      [] -> error "uuids is empty"
+
+-- | Every shape of conversation Desktop holds: people by ACI, by phone
+-- number, and by PNI only, a current group and a migrated v1 group.
+desktopConversations :: [DesktopConversation]
+desktopConversations =
+  [ DesktopConversation ("c" <> T.pack (show i)) "private" (Just (serviceIdText sid)) Nothing Nothing Nothing (Just "Contact") (Just "Profile")
+  | (i, sid) <- zip [0 :: Int ..] (take 3 uuids)
+  ]
+    <> [ DesktopConversation "e164" "private" Nothing (Just "+15555550104") Nothing Nothing (Just "Number only") Nothing
+       , DesktopConversation "pni" "private" (Just "PNI:3d7e3e65-6c70-4d50-9e80-8f3d2f803c03") Nothing Nothing Nothing Nothing Nothing
+       ]
+    <> [ DesktopConversation ("g" <> T.pack (show i)) "group" Nothing Nothing (Just (groupIdText gid)) (Just 2) (Just "Group") Nothing
+       | (i, gid) <- zip [0 :: Int ..] groups
+       ]
+    <> [DesktopConversation "v1" "group" Nothing Nothing (Just "AAAAAAAAAAAAAAAAAAAAAA==") (Just 1) (Just "Old") Nothing]
+
+genDesktopMessage :: Gen DesktopMessage
+genDesktopMessage = do
+  conversation <- Gen.element (map dcId desktopConversations)
+  outgoing <- Gen.bool
+  sender <- Gen.element (map (Just . serviceIdText) uuids <> [Nothing, Just "PNI:3d7e3e65-6c70-4d50-9e80-8f3d2f803c03"])
+  DesktopMessage
+    <$> (T.pack . show <$> Gen.int (Range.linear 0 20))
+    <*> pure conversation
+    <*> pure outgoing
+    <*> genTimestamp
+    <*> pure sender
+    <*> Gen.element [Nothing, Just "+15555550104"]
+    <*> Gen.maybe genBody
+    <*> Gen.element [0, 0, 60]
+    <*> Gen.bool
+    <*> Gen.maybe ((,,) <$> (serviceIdText <$> genServiceId) <*> genTimestamp <*> Gen.maybe genBody)
+    <*> Gen.bool
+    <*> Gen.bool
+    <*> Gen.list (Range.linear 0 3) (DesktopReaction <$> Gen.element ["👍", "❤️"] <*> Gen.element (map dcId desktopConversations))
+
+genSnapshot :: Gen DesktopSnapshot
+genSnapshot =
+  DesktopSnapshot selfId desktopConversations
+    <$> Gen.list (Range.linear 0 30) genDesktopMessage
+    <*> Gen.list (Range.linear 0 10) (DesktopAttachment <$> (T.pack . show <$> Gen.int (Range.linear 0 20)) <*> Gen.bool <*> genAttachment)
+
+noneKnown :: Known
+noneKnown = Known Set.empty Set.empty Set.empty
+
+eventKey :: Event -> Maybe MessageKey
+eventKey = \case
+  Posted m -> Just (messageKey m)
+  Edited key _ -> Just key
+  Deleted key -> Just key
+  Reacted _ key _ -> Just key
+  Unreacted _ key -> Just key
+  _ -> Nothing
+
+desktopProperties :: [TestTree]
+desktopProperties =
+  [ testProperty "messages the history holds are left alone" . property $ do
+      snapshot <- forAll genSnapshot
+      held <- forAll (Gen.list (Range.linear 0 10) genKey)
+      let known = noneKnown {knownMessages = Set.fromList held}
+      assert (all (`notElem` held) (mapMaybe eventKey (desktopEvents known snapshot)))
+  , testProperty "Desktop's sent messages are the account's, received ones the sender's" . property $ do
+      dm <- forAll genDesktopMessage
+      let sender = case dmSourceServiceId dm of
+            Just sid | not ("PNI:" `T.isPrefixOf` sid) -> Just sid
+            _ -> dmSourceNumber dm
+          expected = if dmOutgoing dm then Just (serviceIdText selfId) else sender
+      forM_ (posted (desktopEvents noneKnown (DesktopSnapshot selfId desktopConversations [dm] []))) $ \m ->
+        Just (serviceIdText (keyAuthor (messageKey m))) === expected
+  , testProperty "view-once content never reaches the history" . property $ do
+      snapshot <- forAll genSnapshot
+      forM_ (posted (desktopEvents noneKnown snapshot)) $ \m ->
+        when (messageViewOnce m) $ do
+          messageBody m === Nothing
+          messageAttachments m === []
+  , testProperty "nothing but ACIs and phone numbers become people" . property $ do
+      snapshot <- forAll genSnapshot
+      forM_ (desktopEvents noneKnown snapshot) $ \case
+        Posted m -> assert (not ("PNI:" `T.isPrefixOf` serviceIdText (keyAuthor (messageKey m))))
+        _ -> success
+  , testProperty "a second import adds nothing" . property $ do
+      snapshot <- forAll genSnapshot
+      withMemoryStore $ \store -> do
+        let knownIn = liftIO (Known <$> storedKeys store <*> namedPeople store <*> namedGroups store)
+        first' <- knownIn
+        liftIO (applyEvents store (desktopEvents first' snapshot))
+        second' <- knownIn
+        desktopEvents second' snapshot === []
+  ]
+
+-- | Rows as sqlcipher prints them for the import's queries.
+desktopGolden :: TestTree
+desktopGolden =
+  goldenVsString "desktop rows" "test/desktop/rows.events" $ do
+    raw <- LBS.readFile "test/desktop/rows.json"
+    pure $ case Aeson.eitherDecode raw >>= Aeson.Types.parseEither snapshotP of
+      Left err -> LBC.pack ("parse error: " <> err <> "\n")
+      Right snapshot -> LBC.unlines (map (LBC.pack . show) (desktopEvents noneKnown snapshot))
+  where
+    snapshotP = Aeson.withObject "snapshot" $ \o ->
+      DesktopSnapshot selfId
+        <$> o Aeson..: "conversations"
+        <*> o Aeson..: "messages"
+        <*> o Aeson..: "attachments"

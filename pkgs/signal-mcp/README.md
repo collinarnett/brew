@@ -26,7 +26,18 @@ from the time they were sent, runs out. View-once messages are recorded without
 their text or media.
 
 The history begins when the ingester first runs. A linked signal-cli device
-receives no history from before it was linked.
+receives no history from before it was linked, but Signal Desktop keeps the
+history it received since it was linked:
+
+```
+signal-mcp import-desktop ~/.config/Signal [config.toml]
+```
+
+adds every message from Desktop's database that the history lacks, with its
+edits, deletions and reactions. Messages already recorded are left as they
+are, so running it again adds nothing. It needs `sqlcipher` on the PATH and
+the plain key Desktop keeps in `config.json`; a key sealed in the system
+keyring is not supported.
 
 ## The daemon
 

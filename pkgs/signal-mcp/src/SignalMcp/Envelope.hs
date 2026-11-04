@@ -15,6 +15,7 @@ module SignalMcp.Envelope
   , Event (..)
   , envelopeEvents
   , expiresAt
+  , stickerAttachment
   ) where
 
 import Control.Applicative ((<|>))

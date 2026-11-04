@@ -7,6 +7,8 @@ build-type:      Simple
 extra-doc-files: README.md
 extra-source-files: test/golden/*.json
                   , test/golden/*.events
+                  , test/desktop/*.json
+                  , test/desktop/*.events
 
 common opts
   default-language: GHC2021
@@ -22,6 +24,7 @@ library
   exposed-modules:  SignalMcp.Config
                   , SignalMcp.Conversation
                   , SignalMcp.Daemon
+                  , SignalMcp.Desktop
                   , SignalMcp.Envelope
                   , SignalMcp.Ingest
                   , SignalMcp.Read
@@ -32,6 +35,7 @@ library
                   , aeson
                   , async
                   , bytestring
+                  , containers
                   , directory
                   , filepath
                   , mcp-server
@@ -40,6 +44,7 @@ library
                   , text
                   , time
                   , toml-parser
+                  , typed-process
 
 executable signal-mcp
   import:           opts

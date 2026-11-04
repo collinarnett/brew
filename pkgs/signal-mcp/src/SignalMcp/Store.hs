@@ -22,6 +22,10 @@ module SignalMcp.Store
   , readConversation
   , searchMessages
   , findNames
+  , storedSelf
+  , storedKeys
+  , namedPeople
+  , namedGroups
   ) where
 
 import Control.Concurrent.MVar (MVar, newMVar, withMVar)
@@ -29,6 +33,8 @@ import Control.Exception (throwIO)
 import Control.Monad (forM, unless)
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as LBS
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -334,3 +340,25 @@ findNames store needle =
     groups <- query conn "SELECT id, name FROM groups WHERE name LIKE '%' || ? || '%' ORDER BY name" (Only needle)
     groupRows <- forM groups $ \(gid, name) -> either (throwIO . userError . T.unpack) (\g -> pure (Group g, name)) (parseGroupId gid)
     pure ([(Direct sid, name) | (sid, name) <- people] <> groupRows)
+
+-- | The account the history belongs to, once the ingester has recorded it.
+storedSelf :: Store -> IO (Maybe ServiceId)
+storedSelf store =
+  usingStore store $ \conn ->
+    query_ conn "SELECT id FROM self" >>= \case
+      [Only self] -> pure (Just self)
+      _ -> pure Nothing
+
+storedKeys :: Store -> IO (Set MessageKey)
+storedKeys store =
+  usingStore store $ \conn ->
+    Set.fromList . map (uncurry MessageKey) <$> query_ conn "SELECT author, sent_at FROM messages"
+
+namedPeople :: Store -> IO (Set ServiceId)
+namedPeople store = usingStore store $ \conn -> Set.fromList . map fromOnly <$> query_ conn "SELECT id FROM people"
+
+namedGroups :: Store -> IO (Set GroupId)
+namedGroups store =
+  usingStore store $ \conn -> do
+    ids <- query_ conn "SELECT id FROM groups"
+    Set.fromList <$> traverse (\(Only gid) -> either (throwIO . userError . T.unpack) pure (parseGroupId gid)) ids
