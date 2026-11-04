@@ -19,8 +19,11 @@ One executable runs in two modes:
   - `signal_search` runs a full-text search for messages containing every
     word.
   - `signal_find` finds people and groups by name.
-  - `signal_send` sends a text message to a conversation id and adds it to
-    the history. Clients that let tools be gated one by one should ask before
+  - `signal_send` sends text, files, or both to a conversation id and adds
+    the message to the history. Each file travels in the call itself, as a
+    name and base64 content, so the tool works the same from a remote
+    client as from a local one; signal-cli receives it as a data URI and
+    nothing is written to disk. Clients that let tools be gated one by one should ask before
     each call.
 
 Disappearing messages are deleted from the history when their timer, counted

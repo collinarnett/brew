@@ -15,6 +15,9 @@ module SignalMcp.Daemon
   , listContacts
   , listGroups
   , SendTarget (..)
+  , Outgoing (..)
+  , OutgoingFile (..)
+  , fileContentType
   , sendMessage
   , disappearingTimer
   ) where
@@ -24,14 +27,21 @@ import Control.Monad (unless)
 import Data.Aeson (FromJSON, Value (..), object, withObject, (.!=), (.:), (.:?), (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types (Pair, parseEither)
+import Data.ByteString (ByteString)
+import Data.ByteString.Base64 qualified as Base64
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isDigit)
+import Data.Foldable (toList)
 import Data.Int (Int64)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Network.HTTP.Types.URI (urlEncode)
+import Network.Mime (defaultMimeLookup)
 import Network.Socket qualified as Socket
 import System.IO (BufferMode (..), Handle, IOMode (..), hClose, hFlush, hSetBuffering)
 import System.Timeout (timeout)
@@ -85,13 +95,17 @@ withDaemon socketPath action =
 -- connection meanwhile are dropped, so a subscribed connection is not
 -- used for calls.
 call :: Connection -> Text -> [Pair] -> IO Value
-call conn method params = do
+call = callWithin 30
+
+-- | 'call' with the number of seconds to wait for the reply.
+callWithin :: Int -> Connection -> Text -> [Pair] -> IO Value
+callWithin seconds conn method params = do
   requestId <- atomicModifyIORef' (connNextId conn) (\n -> (n + 1, n))
   BC.hPutStrLn (connHandle conn) . LBS.toStrict . Aeson.encode $
     object ["jsonrpc" .= ("2.0" :: Text), "id" .= requestId, "method" .= method, "params" .= object params]
   hFlush (connHandle conn)
   -- Sending reaches Signal's servers and every recipient device.
-  timeout (30 * 1000000) (awaitResponse requestId) >>= maybe (throwIO (DaemonTimedOut method)) pure
+  timeout (seconds * 1000000) (awaitResponse requestId) >>= maybe (throwIO (DaemonTimedOut method)) pure
   where
     awaitResponse requestId = do
       line <- BC.hGetLine (connHandle conn)
@@ -209,11 +223,36 @@ data SendTarget
   | ToGroup GroupId
   deriving stock (Eq, Show)
 
--- | Sends a text message and returns the timestamp Signal identifies it by.
+-- | What a sent message carries: text, files, or both.
+data Outgoing
+  = OutgoingText Text
+  | OutgoingFiles (Maybe Text) (NonEmpty OutgoingFile)
+  deriving stock (Eq, Show)
+
+-- | A file sent with a message: the name recipients see and its bytes.
+data OutgoingFile = OutgoingFile
+  { fileName :: Text
+  , fileContent :: ByteString
+  }
+  deriving stock (Eq, Show)
+
+-- | The media type recipients' clients are told, guessed from the name.
+fileContentType :: OutgoingFile -> Text
+fileContentType = TE.decodeUtf8Lenient . defaultMimeLookup . fileName
+
+-- | The file as signal-cli takes it inline: an RFC 2397 data URI whose
+-- filename parameter is percent-encoded, as signal-cli decodes it.
+dataUri :: OutgoingFile -> Text
+dataUri file =
+  "data:" <> fileContentType file
+    <> ";filename=" <> TE.decodeUtf8Lenient (urlEncode False (TE.encodeUtf8 (fileName file)))
+    <> ";base64," <> TE.decodeUtf8Lenient (Base64.encode (fileContent file))
+
+-- | Sends a message and returns the timestamp Signal identifies it by.
 -- Fails unless at least one recipient device accepted it.
-sendMessage :: Connection -> Account -> SendTarget -> Text -> IO Timestamp
-sendMessage conn account target body = do
-  result <- call conn "send" (["account" .= accountText account, "message" .= body] <> targetParams)
+sendMessage :: Connection -> Account -> SendTarget -> Outgoing -> IO Timestamp
+sendMessage conn account target outgoing = do
+  result <- callWithin patience conn "send" (["account" .= accountText account] <> contentParams <> targetParams)
   (sentAt, outcomes) <-
     either (throwIO . DaemonUnexpected "send") pure $
       parseEither (withObject "send result" (\o -> (,) <$> o .: "timestamp" <*> o .:? "results" .!= [])) result
@@ -222,6 +261,13 @@ sendMessage conn account target body = do
     then throwIO (DaemonRefused "send" ("no recipient accepted the message: " <> T.pack (show (map outcomeType failures))))
     else pure (Timestamp sentAt)
   where
+    -- Files are uploaded before the reply; Signal accepts up to 100 MB each.
+    patience = case outgoing of
+      OutgoingText _ -> 30
+      OutgoingFiles _ _ -> 300
+    contentParams = case outgoing of
+      OutgoingText body -> ["message" .= body]
+      OutgoingFiles body files -> maybe [] (\text -> ["message" .= text]) body <> ["attachments" .= map dataUri (toList files)]
     targetParams = case target of
       ToPerson sid -> ["recipient" .= [serviceIdText sid]]
       ToGroup gid -> ["groupId" .= groupIdText gid]

@@ -34,11 +34,14 @@ library
   build-depends:    base >= 4.17 && < 5
                   , aeson
                   , async
+                  , base64-bytestring
                   , bytestring
                   , containers
                   , directory
                   , filepath
+                  , http-types
                   , mcp-server
+                  , mime-types
                   , network
                   , sqlite-simple
                   , text
@@ -62,6 +65,7 @@ test-suite spec
   hs-source-dirs:   test
   build-depends:    base >= 4.17 && < 5
                   , aeson
+                  , base64-bytestring
                   , bytestring
                   , containers
                   , filepath

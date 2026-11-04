@@ -4,9 +4,10 @@ import Control.Monad (forM_, when)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types qualified as Aeson.Types
+import Data.ByteString.Base64 qualified as Base64
 import Data.ByteString.Lazy qualified as LBS
 import Data.ByteString.Lazy.Char8 qualified as LBC
-import Data.Foldable (foldlM)
+import Data.Foldable (foldlM, toList)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -15,6 +16,7 @@ import Data.Maybe (isNothing, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Hedgehog hiding (Command, Group)
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
@@ -24,8 +26,10 @@ import Test.Tasty.Golden (findByExtension, goldenVsString)
 import Test.Tasty.Hedgehog (testProperty)
 
 import SignalMcp.Conversation
+import SignalMcp.Daemon (Outgoing (..), OutgoingFile (..))
 import SignalMcp.Desktop
 import SignalMcp.Envelope
+import SignalMcp.Send (RequestedFile (..), parseOutgoing)
 import SignalMcp.Store
 
 main :: IO ()
@@ -39,6 +43,7 @@ main = do
       , testGroup "envelope golden" (map envelopeGolden envelopes)
       , testGroup "store" storeProperties
       , testGroup "desktop import" desktopProperties
+      , testGroup "outgoing messages" outgoingProperties
       , desktopGolden
       ]
 
@@ -538,3 +543,73 @@ desktopGolden =
         <$> o Aeson..: "conversations"
         <*> o Aeson..: "messages"
         <*> o Aeson..: "attachments"
+
+-- Outgoing messages -------------------------------------------------------
+
+-- | A file as a caller would hand it over, with the bytes it should arrive as.
+genFile :: Gen (RequestedFile, OutgoingFile)
+genFile = do
+  name <- Gen.text (Range.linear 1 20) (Gen.filter (`notElem` ['/', '\\', '\0']) Gen.unicode)
+  bytes <- Gen.bytes (Range.linear 0 64)
+  pure (RequestedFile name (TE.decodeUtf8 (Base64.encode bytes)), OutgoingFile name bytes)
+
+genText :: Gen Text
+genText = Gen.text (Range.linear 1 40) Gen.unicode
+
+-- | A file the caller got wrong: a path for a name, no name, or content that
+-- is not base64.
+genBadFile :: Gen RequestedFile
+genBadFile =
+  Gen.choice
+    [ (\(file, _) -> file {requestedName = "photos/" <> requestedName file}) <$> genFile
+    , (\(file, _) -> file {requestedName = " "}) <$> genFile
+    , (\(file, _) -> file {requestedBase64 = "not base64!"}) <$> genFile
+    ]
+
+outgoingProperties :: [TestTree]
+outgoingProperties =
+  [ -- Catches text dropped when files ride along, files reordered, or
+    -- content altered on the way to the daemon.
+    testProperty "the text and every file arrive as given, in order" . property $ do
+      message <- forAll (Gen.maybe (Gen.filter (not . T.null . T.strip) genText))
+      files <- forAll (Gen.list (Range.linear 0 4) genFile)
+      case parseOutgoing message (Just (map fst files)) of
+        Right (OutgoingText body) -> do
+          files === []
+          Just body === message
+        Right (OutgoingFiles body sent) -> do
+          toList sent === map snd files
+          body === message
+        Left reason -> do
+          annotate (T.unpack reason)
+          (message, files) === (Nothing, [])
+  , -- Catches a bad file slipping past when only some are checked.
+    testProperty "one bad file anywhere refuses the whole message" . property $ do
+      leading <- forAll (Gen.list (Range.linear 0 3) (fst <$> genFile))
+      bad <- forAll genBadFile
+      trailing <- forAll (Gen.list (Range.linear 0 3) (fst <$> genFile))
+      message <- forAll (Gen.maybe genText)
+      refused (parseOutgoing message (Just (leading <> [bad] <> trailing)))
+  , -- Catches whitespace going out as a message, with or without files.
+    testProperty "blank text is refused, never sent" . property $ do
+      blank <- forAll (Gen.text (Range.linear 0 5) (Gen.element [' ', '\t', '\n']))
+      files <- forAll (Gen.list (Range.linear 0 3) (fst <$> genFile))
+      refused (parseOutgoing (Just blank) (Just files))
+  , -- Catches an empty send reaching the daemon.
+    testProperty "nothing to send is refused" . property $ do
+      files <- forAll (Gen.element [Nothing, Just []])
+      refused (parseOutgoing Nothing files)
+  , -- Catches base64 split across lines, as encoders commonly emit it,
+    -- being refused or decoded into different bytes.
+    testProperty "line breaks in the base64 do not change the file" . property $ do
+      (file, expected) <- forAll genFile
+      let wrapped = T.intercalate "\n" (T.chunksOf 8 (requestedBase64 file))
+      case parseOutgoing Nothing (Just [file {requestedBase64 = wrapped}]) of
+        Right (OutgoingFiles _ sent) -> toList sent === [expected]
+        other -> annotateShow other >> failure
+  ]
+
+refused :: Either Text Outgoing -> PropertyT IO ()
+refused = \case
+  Left _ -> success
+  Right outgoing -> annotateShow outgoing >> failure

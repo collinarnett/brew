@@ -5,9 +5,11 @@ module SignalMcp.Tool
   , tool
   , textProperty
   , integerProperty
+  , listProperty
   , requiredArgument
   , optionalArgument
   , parseInt
+  , parseJsonArgument
   , run
   , jsonResult
   , currentTime
@@ -15,7 +17,7 @@ module SignalMcp.Tool
   ) where
 
 import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
-import Data.Aeson (ToJSON)
+import Data.Aeson (FromJSON, ToJSON)
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as LBS
 import Data.Text (Text)
@@ -46,11 +48,20 @@ textProperty name description = (name, InputSchemaDefinitionProperty "string" de
 integerProperty :: Text -> Text -> (Text, InputSchemaDefinitionProperty)
 integerProperty name description = (name, InputSchemaDefinitionProperty "integer" description)
 
+listProperty :: Text -> Text -> (Text, InputSchemaDefinitionProperty)
+listProperty name description = (name, InputSchemaDefinitionProperty "array" description)
+
 requiredArgument :: ArgumentName -> (Text -> Either Text a) -> Arguments -> Either Text a
 requiredArgument name parse args = maybe (Left (name <> " is required")) parse (lookup name args)
 
 optionalArgument :: ArgumentName -> (Text -> Either Text a) -> Arguments -> Either Text (Maybe a)
 optionalArgument name parse args = traverse parse (lookup name args)
+
+-- | A list or object argument, which arrives as its JSON encoding.
+parseJsonArgument :: FromJSON a => Text -> Text -> Either Text a
+parseJsonArgument name raw = case Aeson.eitherDecodeStrict (TE.encodeUtf8 raw) of
+  Right value -> Right value
+  Left err -> Left (name <> " has the wrong shape: " <> T.pack err)
 
 parseInt :: Integral a => Text -> Text -> Either Text a
 parseInt name raw = case TR.signed TR.decimal raw of
