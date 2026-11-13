@@ -37,6 +37,7 @@ in
     laptop.enable = true;
     claude-code.enable = true;
     ollama.enable = true;
+    printing.enable = true;
 
     swayidle.enableDpms = false;
 
