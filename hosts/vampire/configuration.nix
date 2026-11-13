@@ -45,7 +45,7 @@
   # Keeps the driver initialized while no process holds the GPU, so each
   # short-lived CUDA process starts warm instead of reinitializing it.
   hardware.nvidia.nvidiaPersistenced = true;
-  hardware.opengl.enable = true;
+  hardware.graphics.enable = true;
   hardware.nvidia-container-toolkit.enable = true;
 
   # ── Users ─────────────────────────────────────────────────────────
@@ -124,7 +124,7 @@
 
   services.openssh = {
     enable = true;
-    forwardX11 = true;
+    settings.X11Forwarding = true;
   };
 
   services.getty.autologinUser = "collin";

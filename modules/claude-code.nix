@@ -18,8 +18,7 @@
         home-manager.sharedModules = [
           {
             brew.claude-code.enable = true;
-            brew.claude-code.ghTokenFile = lib.mkIf config.brew.gh-token.enable
-              config.clan.core.vars.generators.gh_token.files.gh_token.path;
+            brew.claude-code.ghTokenFile = lib.mkIf config.brew.gh-token.enable config.clan.core.vars.generators.gh_token.files.gh_token.path;
           }
         ];
       };
@@ -259,10 +258,10 @@
               "Bash(nix-prefetch-url:*)"
             ];
           };
-          memory.source = ../configurations/claude-code/CLAUDE.md;
-          skills = builtins.mapAttrs
-            (name: _: ../configurations/claude-code/skills/${name})
-            (builtins.readDir ../configurations/claude-code/skills);
+          context = ../configurations/claude-code/CLAUDE.md;
+          skills = builtins.mapAttrs (name: _: ../configurations/claude-code/skills/${name}) (
+            builtins.readDir ../configurations/claude-code/skills
+          );
         };
       };
     };

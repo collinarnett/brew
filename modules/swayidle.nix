@@ -53,30 +53,23 @@ in
       config = lib.mkIf cfg.enable {
         services.swayidle = {
           enable = true;
-          events = [
+          events = {
+            before-sleep = "${pkgs.swaylock}/bin/swaylock -f";
+            lock = "${pkgs.swaylock}/bin/swaylock -f";
+          };
+          timeouts = [
             {
-              event = "before-sleep";
+              timeout = 300;
               command = "${pkgs.swaylock}/bin/swaylock -f";
             }
+          ]
+          ++ dpmsTimeout
+          ++ [
             {
-              event = "lock";
-              command = "${pkgs.swaylock}/bin/swaylock -f";
+              timeout = 600;
+              command = "${pkgs.systemd}/bin/systemctl suspend";
             }
           ];
-          timeouts =
-            [
-              {
-                timeout = 300;
-                command = "${pkgs.swaylock}/bin/swaylock -f";
-              }
-            ]
-            ++ dpmsTimeout
-            ++ [
-              {
-                timeout = 600;
-                command = "${pkgs.systemd}/bin/systemctl suspend";
-              }
-            ];
         };
       };
     };
