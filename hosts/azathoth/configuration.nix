@@ -16,6 +16,7 @@
     common.enable = true;
     desktop.enable = true;
     server.enable = true;
+    codex.enable = true;
 
     # Waybar output switcher: speakers (analog line-out) and headphones
     # (optical S/PDIF) are mutually-exclusive profiles on the ALC1220, so each
