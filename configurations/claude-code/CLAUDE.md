@@ -29,6 +29,8 @@ Do not auto-wire new packages into `flake.checks`. Adding a derivation to `pkgs/
 
 Common tools like `python3`, `jq`, etc. are not in `$PATH` by default on NixOS. Use `nix shell nixpkgs#<pkg> -c <cmd>` or `nix run nixpkgs#<pkg>` to access them ad hoc. Prefer the new Nix CLI (`nix build`, `nix shell`, `nix run`, `nix develop`, `nix eval`) over legacy commands (`nix-build`, `nix-shell`, `nix-env`).
 
+Firefox is installed as `firefox-esr`; there is no `firefox` command. Open files or URLs in the running browser with `firefox-esr --new-tab <path-or-url>`.
+
 # Software Engineering Design Principles
 
 ## Core Philosophy
