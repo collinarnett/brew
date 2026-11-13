@@ -171,6 +171,7 @@
           plugins.tricorder = "${inputs.tricorder}/agent-plugins/tricorder";
           settings = {
             alwaysThinkingEnabled = true;
+            enableArtifact = false;
             hooks = {
               PostToolUse = [
                 {
@@ -195,6 +196,7 @@
               ];
             };
             permissions.defaultMode = "auto";
+            permissions.deny = [ "mcp__claude_ai_Claude_Docs" ];
             permissions.allow = [
               # Web
               "WebSearch"
