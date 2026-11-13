@@ -57,6 +57,9 @@
           [ -f "$root/.hlint.yaml" ] || exit 0
 
           cd "$root"
+          # Generated code is checked by regenerating it; a project marks it
+          # with the linguist-generated attribute in .gitattributes.
+          [[ "$(git check-attr linguist-generated -- "$file")" == *": true" ]] && exit 0
           if ! output=$(hlint "$file" 2>&1); then
             printf '%s\n' "$output" >&2
             exit 2
@@ -99,6 +102,9 @@
           failures=""
           for f in "''${files[@]}"; do
             [ -f "$f" ] || continue
+            # Generated code is checked by regenerating it; a project marks it
+            # with the linguist-generated attribute in .gitattributes.
+            [[ "$(git check-attr linguist-generated -- "$f")" == *": true" ]] && continue
             if ! out=$(hlint "$f" 2>&1); then
               failures+="$out"$'\n'
               status=2
