@@ -63,11 +63,16 @@
               "https://nix-community.cachix.org"
               "https://cache.nixos-cuda.org"
               "https://cache.numtide.com"
+              # tricorder's haskell.nix toolchain and its builds.
+              "https://cache.iog.io"
+              "https://tweag-tricorder.cachix.org"
             ];
             trusted-public-keys = [
               "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
               "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
               "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
+              "hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="
+              "tweag-tricorder.cachix.org-1:PbwYPJ9gF8Wns14ai0sHK3iblqFd5YUrj0zEzGsJ/wg="
             ];
             allow-import-from-derivation = true;
           };

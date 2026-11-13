@@ -1,4 +1,4 @@
-{ ... }:
+{ inputs, ... }:
 {
   flake.modules.nixos.claude-code =
     {
@@ -127,7 +127,10 @@
       };
 
       config = lib.mkIf cfg.enable {
-        home.packages = [ pkgs.recap-triage ];
+        home.packages = with pkgs; [
+          recap-triage
+          tricorder
+        ];
         programs.mcp.enable = true;
         mcp-servers.programs = {
           nixos.enable = true;
@@ -157,6 +160,9 @@
               ".lhs" = "haskell";
             };
           };
+          # Skills that read a running tricorder daemon's build and test
+          # state through its CLI.
+          plugins.tricorder = "${inputs.tricorder}/agent-plugins/tricorder";
           settings = {
             alwaysThinkingEnabled = true;
             hooks = {
@@ -235,6 +241,12 @@
               "Bash(python3:*)"
               "Bash(emacs:*)"
               "Bash(nix develop:*)"
+              "Bash(tricorder status:*)"
+              "Bash(tricorder test-results:*)"
+              "Bash(tricorder log:*)"
+              "Bash(tricorder eval-comments:*)"
+              "Skill(tricorder:tricorder)"
+              "Skill(tricorder:tricorder-cli)"
               "Bash(nix-prefetch-git:*)"
               "Bash(nix-prefetch-url:*)"
             ];

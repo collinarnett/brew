@@ -38,6 +38,9 @@
     nix-topology.inputs.nixpkgs.follows = "nixpkgs";
     sparkyfitness.url = "github:CodeWithCJ/SparkyFitness/v1.11.0";
     sparkyfitness.inputs.nixpkgs.follows = "nixpkgs";
+    # Its own haskell.nix package set, which tweag-tricorder.cachix.org and
+    # cache.iog.io serve prebuilt; following this nixpkgs would rebuild GHC.
+    tricorder.url = "github:tweag/tricorder";
     toenail.url = "git+https://garden.trexd.dev/z3PyS59SMW9PRoyz8MSpG2gXiPnq1.git?ref=refs/tags/v0.8.0";
     toenail.inputs.nixpkgs.follows = "nixpkgs";
     newt.url = "git+file:///home/collin/newt";
