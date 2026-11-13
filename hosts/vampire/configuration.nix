@@ -42,6 +42,9 @@
 
   services.xserver.videoDrivers = [ "nvidia" ];
   hardware.nvidia.open = true;
+  # Keeps the driver initialized while no process holds the GPU, so each
+  # short-lived CUDA process starts warm instead of reinitializing it.
+  hardware.nvidia.nvidiaPersistenced = true;
   hardware.opengl.enable = true;
   hardware.nvidia-container-toolkit.enable = true;
 
