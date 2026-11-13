@@ -1,10 +1,9 @@
 { ... }:
 let
-  # NSS records a PKCS#11 module's library path verbatim in each profile's
-  # pkcs11.txt and dlopens it at startup. Registering this indirection keeps
-  # those databases valid across p11-kit and OpenSC upgrades. It sits outside
-  # /etc/pkcs11 because p11-kit scans that directory for its own configuration.
-  pkcs11ProxyPath = "/etc/pkcs11-proxy/p11-kit-proxy.so";
+  # The name nixpkgs' Firefox wrapper registers OpenSC under when
+  # smartcardSupport is set. Chromium's database uses it too, so both browsers
+  # list the same device.
+  openscModuleName = "OpenSC PKCS#11 Module";
 in
 {
   flake.modules.nixos.cac =
@@ -56,14 +55,29 @@ in
           module: ${pkgs.opensc}/lib/opensc-pkcs11.so
         '';
 
-        environment.etc."pkcs11-proxy/p11-kit-proxy.so".source = "${pkgs.p11-kit}/lib/p11-kit-proxy.so";
+        # Puts the OpenSC from Firefox's own nixpkgs on the wrapper's
+        # LD_LIBRARY_PATH. firefox-esr reads this key too (its binaryName is
+        # "firefox"), and useGlobalPkgs carries it to the home-manager copy that
+        # launches first.
+        nixpkgs.config.firefox.smartcardSupport = true;
 
-        # Firefox resolves the proxy to whatever /etc/pkcs11/modules/ lists, so
-        # an OpenSC upgrade reaches Firefox without touching any profile.
+        # /etc/firefox/policies/policies.json replaces the wrapper's own policy
+        # file, so the wrapper's OpenSC registration is repeated here. The bare
+        # library name resolves through LD_LIBRARY_PATH, which keeps store paths
+        # out of profiles.
+        #
+        # Add skips a device whose library path is already registered, and fails
+        # silently when its name is taken by a module at a different path.
+        # Profiles can hold modules named "CAC" or "p11-kit-proxy" from earlier
+        # registrations; Delete clears them on startup.
         programs.firefox.policies = {
           SecurityDevices = {
+            Delete = [
+              "CAC"
+              "p11-kit-proxy"
+            ];
             Add = {
-              "CAC" = pkcs11ProxyPath;
+              ${openscModuleName} = "opensc-pkcs11.so";
             };
           };
         };
@@ -90,25 +104,28 @@ in
       };
 
       config = lib.mkIf cfg.enable {
-        # Chrome uses a per-user NSS database (~/.pki/nssdb) and does not read
-        # /etc/pkcs11/modules/ directly. Register p11-kit-proxy there so Chrome
-        # can reach OpenSC through the system-wide module config above. The
-        # guard matches on the library path, so a database still holding some
-        # other path is corrected rather than left alone.
+        # Chromium has no policy for PKCS#11 modules; it loads whatever the
+        # per-user NSS database (~/.pki/nssdb) lists, so OpenSC is registered
+        # there. The guard matches on the library path, so every switch that
+        # moves OpenSC to a new store path re-registers it, and entries left by
+        # earlier registrations are removed first.
         home.activation.setupChromiumCac = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           NSSDB="$HOME/.pki/nssdb"
           MODUTIL="${pkgs.nssTools}/bin/modutil"
+          OPENSC_LIB="${pkgs.opensc}/lib/opensc-pkcs11.so"
           if [ ! -f "$NSSDB/cert9.db" ]; then
             $DRY_RUN_CMD mkdir -p "$NSSDB"
             $DRY_RUN_CMD ${pkgs.nssTools}/bin/certutil \
               -d sql:"$NSSDB" -N --empty-password
           fi
           if ! "$MODUTIL" -dbdir sql:"$NSSDB" -list 2>/dev/null \
-              | grep -qF "${pkcs11ProxyPath}"; then
+              | grep -qF "$OPENSC_LIB"; then
+            for name in "p11-kit-proxy" "${openscModuleName}"; do
+              $DRY_RUN_CMD "$MODUTIL" -force -dbdir sql:"$NSSDB" \
+                -delete "$name" >/dev/null 2>&1 || true
+            done
             $DRY_RUN_CMD "$MODUTIL" -force -dbdir sql:"$NSSDB" \
-              -delete "p11-kit-proxy" >/dev/null 2>&1 || true
-            $DRY_RUN_CMD "$MODUTIL" -force -dbdir sql:"$NSSDB" \
-              -add "p11-kit-proxy" -libfile "${pkcs11ProxyPath}"
+              -add "${openscModuleName}" -libfile "$OPENSC_LIB"
           fi
         '';
       };
