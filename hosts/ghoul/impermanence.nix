@@ -13,6 +13,13 @@
       "/var/lib/sops-nix"
       "/var/lib/systemd/coredump"
       "/var/log"
+      # Pulled models. Re-downloadable, so outside the backed-up save tier.
+      {
+        directory = "/var/lib/ollama";
+        user = "ollama";
+        group = "ollama";
+        mode = "0700";
+      }
     ];
     users.collin.directories = [
       # Downloaded card art, re-fetched on demand.

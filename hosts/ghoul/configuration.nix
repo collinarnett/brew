@@ -36,6 +36,7 @@ in
     desktop.enable = true;
     laptop.enable = true;
     claude-code.enable = true;
+    ollama.enable = true;
 
     swayidle.enableDpms = false;
 
@@ -392,6 +393,25 @@ in
   };
 
   services.blueman.enable = true;
+
+  # Local-only server for testing hof offline. Vulkan drives the Radeon 890M
+  # iGPU, which ROCm does not detect without a gfx override.
+  services.ollama = {
+    package = pkgs.ollama-vulkan;
+    user = "ollama";
+    # ollama skips integrated GPUs by default and falls back to the CPU.
+    environmentVariables.OLLAMA_IGPU_ENABLE = "1";
+    loadModels = [ "qwen3.5:2b" ];
+  };
+  # /var/lib/ollama is an impermanence bind mount. With DynamicUser, systemd
+  # migrates StateDirectory into /var/lib/private via rename(), which fails
+  # with EXDEV across the mount; the static ollama user makes it unnecessary.
+  # The unit lists the models dir in ReadWritePaths, and systemd refuses to
+  # start when that path is missing, so create it alongside the state dir.
+  systemd.services.ollama.serviceConfig = {
+    DynamicUser = lib.mkForce false;
+    StateDirectory = [ "ollama/models" ];
+  };
 
   brew.gh-token.enable = true;
 
