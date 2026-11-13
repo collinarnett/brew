@@ -268,10 +268,13 @@
     })
   ];
 
-  # Movie library for Jellyfin; setgid so rips created by collin inherit the
-  # multimedia group that jellyfin reads through.
   systemd.tmpfiles.rules = [
+    # Movie library for Jellyfin; setgid so rips created by collin inherit
+    # the multimedia group that jellyfin reads through.
     "d /media/movies 2770 collin multimedia - -"
+    # The home directory is wiped at boot. sshd's xauth adds forwarded X11
+    # cookies to this file and warns on every first login if it is missing.
+    "f /home/collin/.Xauthority 0600 collin users - -"
   ];
 
   virtualisation.docker.enable = true;
