@@ -22,15 +22,6 @@
   brew.sillytavern.enable = true;
   brew.steam.enable = true;
 
-  brew.whisperlivekit = {
-    enable = true;
-    package = pkgs.whisperlivekit-server-cuda;
-    model = "base";
-    port = 8010;
-    openFirewall = true;
-    transcriptOutput.enable = true;
-  };
-
   # Enable SysRq for emergency recovery
   boot.kernel.sysctl."kernel.sysrq" = 1;
 

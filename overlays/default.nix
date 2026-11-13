@@ -63,38 +63,6 @@ inputs: final: prev: {
     ];
   });
 
-  # ── WhisperLiveKit ───────────────────────────────────────────────
-
-  ctranslate2-cuda = prev.ctranslate2.override {
-    withCUDA = true;
-    withCuDNN = true;
-  };
-
-  whisperlivekit = prev.callPackage ../pkgs/whisperlivekit { };
-  whisperlivekit-chrome-extension = prev.callPackage ../pkgs/whisperlivekit-chrome-extension { };
-
-  whisperlivekit-cuda =
-    let
-      ctranslate2-python-cuda = prev.python3Packages.ctranslate2.override {
-        ctranslate2-cpp = final.ctranslate2-cuda;
-      };
-      faster-whisper-cuda = prev.python3Packages.faster-whisper.override {
-        ctranslate2 = ctranslate2-python-cuda;
-      };
-    in
-    prev.callPackage ../pkgs/whisperlivekit {
-      cudaSupport = true;
-      faster-whisper = faster-whisper-cuda;
-    };
-
-  whisperlivekit-server = prev.callPackage ../pkgs/whisperlivekit-server {
-    whisperlivekit = final.whisperlivekit;
-  };
-  whisperlivekit-server-cuda = prev.callPackage ../pkgs/whisperlivekit-server {
-    whisperlivekit = final.whisperlivekit-cuda;
-    cudaSupport = true;
-  };
-
   # ── JDK / Tooling ──────────────────────────────────────────────
 
   leiningen = prev.leiningen.override {
