@@ -17,7 +17,6 @@
     enable = true;
     models."gpt-oss-heretic-ara-v4:20b" = pkgs.gpt-oss-20b-heretic-ara-v4;
   };
-  brew.prometheus.enable = true;
   brew.radicle.enable = true;
   brew.grafana.enable = true;
   brew.sillytavern.enable = true;

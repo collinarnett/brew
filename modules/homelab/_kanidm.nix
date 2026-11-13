@@ -61,7 +61,7 @@ in
     users.users.nginx.extraGroups = [ "kanidm" ];
 
     services.kanidm = {
-      package = pkgs.kanidmWithSecretProvisioning_1_10;
+      package = pkgs.kanidmWithSecretProvisioning_1_12;
       server.enable = true;
       server.settings = {
         origin = "https://idm.${cfg.domain}";

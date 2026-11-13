@@ -40,40 +40,36 @@ in
 
     services.kavita = {
       enable = true;
-      tokenKeyFile = config.clan.core.vars.generators.kavita_token_key.files.kavita_token_key.path;
+      # Each key replaces the matching @key@ placeholder in appsettings.json
+      # at service start; TokenKey's default is "@token_key@".
+      credentials = {
+        token_key = config.clan.core.vars.generators.kavita_token_key.files.kavita_token_key.path;
+      }
+      // lib.optionalAttrs cfg.kanidm.enable {
+        oidc_secret =
+          config.clan.core.vars.generators.kavita_oidc_client_secret.files.kavita_oidc_client_secret.path;
+      };
       settings = {
         IpAddresses = "127.0.0.1";
         # 5000 is taken by the docker registry.
         Port = 5001;
+        # Kavita copies only Authority, ClientId, Secret and CustomScopes from
+        # this file into its database on each start. Every other OIDC option
+        # exists only in kavita.db and is set under Settings → Server → OpenID
+        # Connect:
+        #   Provision Accounts, Sync User Settings: on
+        #   Roles Claim "groups", Roles Prefix "kavita-" (the kanidm claim map
+        #     emits "kavita-Admin")
+        #   Auto Login, Disable Password Authentication: on. The latter also
+        #     blocks admins; API-key login is the remaining way in if OIDC
+        #     breaks.
+        # The first-run admin account links to its kanidm identity by email.
         OpenIdConnectSettings = mkIf cfg.kanidm.enable {
           Authority = "https://idm.${cfg.domain}/oauth2/openid/kavita";
           ClientId = "kavita";
-          Secret = "@OIDC_SECRET@";
-          ProvisionAccounts = true;
-          SyncUserSettings = true;
-          # Kavita refuses OIDC sign-in until the mandatory first-run admin
-          # registration has been completed, so the OIDC identity links to
-          # that initial account by shared email instead of a second account.
-          AccountLinkingByEmail = true;
-          # The kanidm claim map emits "kavita-Admin" in the groups claim,
-          # which becomes the Kavita "Admin" role after prefix stripping.
-          RolesClaim = "groups";
-          RolesPrefix = "kavita-";
-          AutoLogin = true;
-          DisableLocalLogin = true;
+          Secret = "@oidc_secret@";
         };
       };
-    };
-
-    systemd.services.kavita = mkIf cfg.kanidm.enable {
-      serviceConfig.LoadCredential = [
-        "oidc-secret:${config.clan.core.vars.generators.kavita_oidc_client_secret.files.kavita_oidc_client_secret.path}"
-      ];
-      preStart = lib.mkAfter ''
-        ${pkgs.replace-secret}/bin/replace-secret '@OIDC_SECRET@' \
-          ''${CREDENTIALS_DIRECTORY}/oidc-secret \
-          '/var/lib/kavita/config/appsettings.json'
-      '';
     };
 
     users.users.kavita.extraGroups = [ "multimedia" ];

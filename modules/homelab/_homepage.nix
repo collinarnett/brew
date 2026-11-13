@@ -108,10 +108,10 @@ let
       href = "https://app.crowdsec.net";
       icon = "crowdsec.png";
       description = "Intrusion detection";
-      siteMonitor = "http://${config.services.crowdsec.settings.general.api.server.listen_uri}/health";
+      siteMonitor = "http://${config.services.crowdsec.settings.config.api.server.listen_uri}/health";
       widget = {
         type = "crowdsec";
-        url = "http://${config.services.crowdsec.settings.general.api.server.listen_uri}";
+        url = "http://${config.services.crowdsec.settings.config.api.server.listen_uri}";
         username = "{{HOMEPAGE_VAR_CROWDSEC_LOGIN}}";
         password = "{{HOMEPAGE_VAR_CROWDSEC_PASSWORD}}";
       };

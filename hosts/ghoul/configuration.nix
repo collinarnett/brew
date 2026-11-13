@@ -273,7 +273,6 @@ in
     initrd = {
       supportedFilesystems.zfs = true;
       systemd = {
-        enable = true;
         services.rollback = {
           description = "Rollback ZFS datasets to a pristine state";
           serviceConfig.Type = "oneshot";
