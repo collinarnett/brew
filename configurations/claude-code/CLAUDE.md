@@ -22,6 +22,9 @@ Never load new or changed elisp into the user's running emacs daemon — no `ema
 ## Prefer MCP Tools Over Shelling Out
 When an MCP tool is available for the operation (clan, git, github, nixos, etc.), use it via the tool call interface rather than invoking the CLI through Bash. Shell out only when there is no MCP equivalent (systemctl, emacsclient, arbitrary scripts). Loading the MCP tool via ToolSearch and calling it is the preferred path — not `Bash("clan machines update ...")`, `Bash("gh pr view ...")`, or similar when the MCP server already exposes the operation.
 
+## Root Commands Go in a Plain Code Block
+sudo cannot authenticate inside Claude Code, so a `! sudo ...` command fails at the password prompt. When diagnosis needs root, give the commands as a plain code block with no `!` prefix, for Collin to run in a separate terminal and paste the output back.
+
 ## Nix Conventions
 When working in Nix repos: always use Nix-idiomatic approaches and clan-native tooling first. Do not use `uv run`, `uvx`, `pip`, `npx`, or non-Nix package managers. `uv run` syncs its own `.venv` and bypasses the environment the flake builds; run Python programs through the interpreter the dev shell provides. When stuck on Nix packaging, read the Nix manual or use the NixOS MCP server before trying hacks. Prefer simple solutions (symlinks, writeShellApplication) over complex workarounds (patching package.json, mainProgram overrides). Use `with pkgs;` when listing packages in Nix expressions to keep lists clean.
 
