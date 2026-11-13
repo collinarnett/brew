@@ -18,6 +18,7 @@
     models."gpt-oss-heretic-ara-v4:20b" = pkgs.gpt-oss-20b-heretic-ara-v4;
   };
   brew.prometheus.enable = true;
+  brew.radicle.enable = true;
   brew.grafana.enable = true;
   brew.sillytavern.enable = true;
   brew.steam.enable = true;
@@ -193,8 +194,6 @@
     ];
 
     programs.btop.package = pkgs.btop-cuda;
-
-    brew.radicle.enable = true;
 
     home.stateVersion = "21.11";
     programs.home-manager.enable = true;

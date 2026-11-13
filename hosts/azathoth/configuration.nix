@@ -58,6 +58,7 @@
       domain = "trexd.dev";
       zoneId = "Z02841443N2C1YNW3LDOS";
     };
+    radicle.enable = true;
     recap-timer.enable = true;
     beets.enable = true;
     k9s.enable = true;
@@ -93,6 +94,7 @@
         ];
         seedRepositories = [
           "rad:z3PyS59SMW9PRoyz8MSpG2gXiPnq1" # toenail
+          "rad:z32GXGHKik931wrEyv6HtHtdBmSco" # hof
         ];
       };
     };
@@ -329,7 +331,6 @@
     # Couch viewing distance: 18pt gives a 127-column grid on the scale-2
     # DP-4 output.
     brew.ghostty.fontSize = 18;
-    brew.radicle.enable = true;
     brew.tangaria.enable = true;
 
     # Reads Walmart cookies from this machine's Firefox profile, so it

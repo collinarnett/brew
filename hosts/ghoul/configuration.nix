@@ -38,6 +38,7 @@ in
     claude-code.enable = true;
     ollama.enable = true;
     printing.enable = true;
+    radicle.enable = true;
 
     swayidle.enableDpms = false;
 
@@ -452,8 +453,6 @@ in
       GH_TOKEN = "$(cat ${config.clan.core.vars.generators.gh_token.files.gh_token.path})";
       GPG_TTY = "$(tty)";
     };
-
-    brew.radicle.enable = true;
 
     home.packages = with pkgs; [
       bluetui

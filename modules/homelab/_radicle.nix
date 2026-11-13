@@ -77,13 +77,19 @@ in
         };
         web.pinned.repositories = cfg.radicle.seedRepositories;
       };
-      # Peers on the LAN and Yggdrasil mesh dial the node directly on 8776.
-      node.openFirewall = true;
       httpd = {
         enable = true;
         listenPort = 8778;
       };
     };
+
+    # Radicle 1.x transport is neither encrypted nor authenticated
+    # (radicle.dev/2026/09/23/disclosure-of-vulnerability-in-network-protocol).
+    # Accepting peers only on Yggdrasil, whose clan firewall admits clan
+    # members alone, lets the overlay supply both for private repositories.
+    networking.firewall.interfaces.${config.services.yggdrasil.settings.IfName}.allowedTCPPorts = [
+      config.services.radicle.node.listenPort
+    ];
 
     # Apply follow policies and seed the configured repositories. Policies
     # live in the node's database, not config.json, so they are declared here
