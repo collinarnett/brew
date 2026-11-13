@@ -333,6 +333,11 @@ in
 
   hardware.graphics.enable = true;
 
+  # DP-3 is the built-in top panel, so logind always sees two displays and
+  # reports the machine as docked. The docked lid policy has to suspend too,
+  # or closing the lid never suspends.
+  services.logind.settings.Login.HandleLidSwitchDocked = "suspend";
+
   services.tlp = {
     enable = true;
     settings = {
