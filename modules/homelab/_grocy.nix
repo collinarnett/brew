@@ -24,11 +24,17 @@ in
         Setting('FEATURE_FLAG_TASKS', false);
         Setting('FEATURE_FLAG_BATTERIES', false);
         Setting('FEATURE_FLAG_EQUIPMENT', false);
-        Setting('AUTH_CLASS', 'Grocy\Middleware\ReverseProxyAuthMiddleware');
+        Setting('AUTH_CLASS', 'Grocy\Middleware\Auth\ReverseProxyAuthMiddleware');
         Setting('REVERSE_PROXY_AUTH_HEADER', 'X-User');
         DefaultUserSetting('night_mode', 'off');
       '';
     };
+
+    # php-fpm holds config.php from worker start, so a changed config only
+    # takes effect once the pool restarts.
+    systemd.services.phpfpm-grocy.restartTriggers = [
+      config.environment.etc."grocy/config.php".source
+    ];
 
     # Grocy runs inside this nginx as php-fpm rather than behind a proxy
     # pass, so the oauth2-proxy identity has to reach PHP as a fastcgi
