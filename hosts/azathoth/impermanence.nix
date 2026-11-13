@@ -110,6 +110,8 @@
         # /persist/save tier: a rip spanning a reboot still finds its copy,
         # and restic never carries them to S3.
         ".cache/toenail"
+        # Downloaded card art, re-fetched on demand.
+        ".cache/forge"
         # Proton Bridge's account vault, its keychain and the decrypted mail
         # it caches. Bridge re-downloads mail after a login, and this tier
         # keeps plaintext mail out of restic.
@@ -211,6 +213,8 @@
         ".claude"
         ".codex"
         ".crawl"
+        # Forge decks, preferences, and quest and adventure saves.
+        ".forge"
         # MakeMKV registration key and settings.
         ".MakeMKV"
         ".radicle"

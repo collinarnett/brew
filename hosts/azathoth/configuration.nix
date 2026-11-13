@@ -350,6 +350,7 @@
       dconf
       fastfetch
       fd
+      forge-mtg
       freetube
       graphviz
       hledger

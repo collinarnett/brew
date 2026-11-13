@@ -14,6 +14,10 @@
       "/var/lib/systemd/coredump"
       "/var/log"
     ];
+    users.collin.directories = [
+      # Downloaded card art, re-fetched on demand.
+      ".cache/forge"
+    ];
   };
   users.groups.multimedia = { };
   environment.persistence."/persist/save" = {
@@ -37,6 +41,8 @@
         "projects"
         "work_projects"
         ".claude"
+        # Forge decks, preferences, and quest and adventure saves.
+        ".forge"
         ".radicle"
         {
           directory = ".gnupg";
