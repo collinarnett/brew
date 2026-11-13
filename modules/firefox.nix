@@ -47,6 +47,10 @@ in
           "media.gmp-manager.updateEnabled" = false;
           "media.eme.enabled" = true;
           "extensions.update.enabled" = false;
+          # The portal draws its chooser on the portal's own display, so a
+          # browser forwarded over waypipe gets a picker on the remote host's
+          # screen. Firefox's in-process GTK chooser follows the browser window.
+          "widget.use-xdg-desktop-portal.file-picker" = 0;
         };
 
         programs.firefox.policies = {
