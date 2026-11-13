@@ -2,6 +2,8 @@
 
 Review the specified file (or the most recently edited prose file) for AI-sounding patterns and fix them. This skill enforces a direct, technical, human writing voice.
 
+The full catalog of tells, with sources, is `writing-tells.md` in this skill's directory. Read it before the first pass and check the draft against the whole list. The sections below are a summary of it.
+
 ## What to look for
 
 ### Banned words and phrases

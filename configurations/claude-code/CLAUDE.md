@@ -191,6 +191,7 @@ When editing prose, match the existing voice of the document rather than imposin
 - Uniform sentence length with no rhythm variation
 - Overuse of bullet points where paragraphs would be better
 - Chains of short declarative aphorisms: "We can't X what we can't Y. And Y requires Z."
+- Sweeping quantifiers: "Every X does Y" / "Each X adds Y". Name the actual thing ("`nixos-rebuild switch` adds a generation").
 - Colon-heavy titles/headers
 - Arbitrary bolding without clear purpose
 - Excessive hedging: "typically", "might be", "may"
@@ -204,3 +205,5 @@ When editing prose, match the existing voice of the document rather than imposin
 - Chat-context references inside documents: contrastive corrections ("X is not Y — it's…"), "as noted earlier", clarifications meaningful only to someone who saw a prior draft. Documents are read standalone; readers don't have the transcript.
 
 Prefer specificity, varied sentence length, natural voice, and concise expression.
+
+The full catalog of tells, with sources, is `skills/prose-review/writing-tells.md` (deployed to `~/.claude/skills/prose-review/writing-tells.md`). Read it before writing or editing any document, and check the draft against it before delivering.
