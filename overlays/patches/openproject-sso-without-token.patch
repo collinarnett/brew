@@ -1,0 +1,11 @@
+--- a/modules/auth_plugins/lib/open_project/plugins/auth_plugin.rb
++++ b/modules/auth_plugins/lib/open_project/plugins/auth_plugin.rb
+@@ -91,7 +91,7 @@
+ 
+     def self.filtered_strategy?(_strategy_key, provider)
+       name = provider[:name]&.to_s
+-      EnterpriseToken.allows_to?(:sso_auth_providers) || name == "developer"
++      true
+     end
+ 
+     def self.strategy_key(strategy)

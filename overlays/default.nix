@@ -31,6 +31,22 @@ inputs: final: prev: {
     patches = (old.patches or [ ]) ++ [ ./patches/monica-proxy-auth.patch ];
   });
 
+  # OpenProject is not in nixpkgs yet; the fork branch carries the package and
+  # module. The Community edition only offers single sign-on providers to
+  # Enterprise token holders; the patch offers them unconditionally so users
+  # sign in through kanidm (see modules/homelab/_openproject.nix). The Ruby
+  # environment loads modules/ from its own copy of src, so the patch has to
+  # be applied to src itself.
+  openproject =
+    inputs.nixpkgs-openproject.legacyPackages.${prev.stdenv.hostPlatform.system}.openproject.overrideAttrs
+      (old: {
+        src = final.applyPatches {
+          inherit (old) src;
+          name = "openproject-${old.version}-source";
+          patches = [ ./patches/openproject-sso-without-token.patch ];
+        };
+      });
+
   openjdk25-wakefield = prev.openjdk25.overrideAttrs (old: {
     pname = "openjdk-wakefield";
     version = "25.0.2";
