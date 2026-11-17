@@ -1478,6 +1478,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-openproject": {
+      "locked": {
+        "lastModified": 1794839729,
+        "narHash": "sha256-xhMrpMA6SI8snjUoJkX9/FjAENUlR0MsyDaXStWUkXs=",
+        "owner": "collinarnett",
+        "repo": "nixpkgs",
+        "rev": "0e7651e8424c9287a06fca2bb6b5b2799dd6e84c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "collinarnett",
+        "ref": "openproject",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs-prometheus": {
       "locked": {
         "lastModified": 1766891544,
@@ -1630,6 +1646,7 @@
         "nixos-facter-modules": "nixos-facter-modules",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-openproject": "nixpkgs-openproject",
         "nixpkgs-prometheus": "nixpkgs-prometheus",
         "nixpkgs-radicle-desktop": "nixpkgs-radicle-desktop",
         "sparkyfitness": "sparkyfitness",
