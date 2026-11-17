@@ -167,6 +167,8 @@ An audit round ends by running the gates, never by declaring the findings fixed.
 ### Ship for Everyone
 Anything that leaves this machine — a public repo, a tool published to others, a module in a shared codebase — works for someone who is not Collin, on hardware that is not azathoth. No hardcoded hostnames, home directories, usernames, keys, mount points, or paths into `~/brew`, and no dependency on services that only exist on this network. Secrets come from configuration the user supplies. A repo that cannot be cloned and built by a stranger is not finished, and self-containment beats deduplication when the two conflict across repository boundaries.
 
+Tests that exercise software follow the same rule even when they never leave this machine, throwaway tests in `/tmp` included. Fixtures use invented values (`alice`, `example.com`, `*.test`), never Collin's usernames, emails, hostnames, domains, homelab group names, or anything else copied from his configuration. A test checks the software; Collin's deployment is not its subject.
+
 ### Versioning Follows the Ecosystem
 Use the versioning scheme the ecosystem expects, not a general-purpose habit. Haskell packages follow the PVP: versions are `A.B.C.D`, where `A.B` together are the major version that any breaking API change must bump, `C` covers additions, and `D` is for changes no dependent can observe. Dependency bounds follow from the same reading, so `>= 1.2 && < 1.3` is what pinning to a major version looks like.
 
