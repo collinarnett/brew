@@ -154,6 +154,14 @@
         group = config.users.users.${config.services.mysqlBackup.user}.group;
         mode = "0700";
       }
+      # OpenProject attachments and its secret key base, which signs
+      # sessions and encrypts stored tokens.
+      {
+        directory = "/var/lib/openproject";
+        user = "openproject";
+        group = "openproject";
+        mode = "0750";
+      }
       # SparkyFitness uploads and the nightly PostgreSQL dumps restic ships
       # off-site.
       {

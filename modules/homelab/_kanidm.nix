@@ -86,6 +86,7 @@ in
           jellyfin_admins = { };
           jellyfin_users = { };
           sparkyfitness_admins = { };
+          openproject_admins = { };
         };
 
         persons.trexd = {
@@ -97,6 +98,7 @@ in
             "jellyfin_admins"
             "jellyfin_users"
             "sparkyfitness_admins"
+            "openproject_admins"
           ];
         };
 
@@ -160,6 +162,27 @@ in
           claimMaps.groups = {
             joinType = "array";
             valuesByGroup.sparkyfitness_admins = [ "sparkyfitness-admins" ];
+          };
+        };
+
+        systems.oauth2.openproject = mkIf cfg.openproject.enable {
+          displayName = "OpenProject";
+          originUrl = "https://projects.${cfg.domain}/auth/kanidm/callback";
+          originLanding = "https://projects.${cfg.domain}";
+          basicSecretFile = vars.openproject.files.oidc_client_secret.path;
+          preferShortUsername = true;
+          # OpenProject's OIDC client sends no PKCE challenge.
+          allowInsecureClientDisablePkce = true;
+          scopeMaps.homelab_users = [
+            "openid"
+            "profile"
+            "email"
+          ];
+          # OPENPROJECT_OPENID__CONNECT_KANIDM_ATTRIBUTE__MAP_ADMIN names this
+          # claim; OpenProject reads its value as a boolean.
+          claimMaps.openproject_admin = {
+            joinType = "ssv";
+            valuesByGroup.openproject_admins = [ "true" ];
           };
         };
 

@@ -17,6 +17,7 @@
     in
     {
       imports = [
+        "${inputs.nixpkgs-openproject}/nixos/modules/services/web-apps/openproject.nix"
         inputs.sparkyfitness.nixosModules.sparkyfitness
         ./_crowdsec.nix
         ./_grocy.nix
@@ -27,6 +28,7 @@
         ./_monica.nix
         ./_nginx.nix
         ./_oauth2-proxy.nix
+        ./_openproject.nix
         ./_radicle.nix
         ./_rqbit.nix
         ./_searx.nix
@@ -146,6 +148,14 @@
           type = types.submodule {
             options = {
               enable = mkEnableOption "monica";
+            };
+          };
+        };
+        openproject = mkOption {
+          default = { };
+          type = types.submodule {
+            options = {
+              enable = mkEnableOption "openproject";
             };
           };
         };

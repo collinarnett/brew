@@ -81,6 +81,7 @@
       kanidm.enable = true;
       kavita.enable = true;
       monica.enable = true;
+      openproject.enable = true;
       grocy.enable = true;
       sparkyfitness.enable = true;
       homepage.enable = true;
