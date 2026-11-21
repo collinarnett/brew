@@ -180,6 +180,15 @@
                 machineBase
               ];
             };
+            shoggoth = {
+              imports = brewNixosModules ++ [
+                "${inputs.nixos-hardware}/framework/13-inch/11th-gen-intel"
+                ./hosts/shoggoth/configuration.nix
+                machineBase
+              ];
+              clan.core.networking.buildHost = "root@azathoth.clan";
+              clan.core.networking.forwardAgent = true;
+            };
           };
         };
 
