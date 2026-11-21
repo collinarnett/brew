@@ -64,3 +64,4 @@ Disk layout is declared per-host in `disko.nix` so that new machines can be prov
 - Validate configuration changes by running `clan machines update <host>` directly; skip separate `nix eval` checks because the deployment build will report errors.
 - Machines connect over Yggdrasil mesh VPN. Use `.clan` hostnames (e.g., `azathoth.clan`).
 - azathoth is the build host for ghoul (`clan.core.networking.buildHost`).
+- When a task needs a browser, use Firefox (the existing `firefox` module), not Chrome or Chromium.
