@@ -370,6 +370,19 @@ in
         exec ${config.security.wrapperDir}/moonlight "$@"
       '';
 
+    # peripheral.joystick ships a map for the Xbox Wireless Controller as
+    # other drivers present it, with 15 buttons. xpadneo reports 11, so Kodi
+    # finds no map and asks for one. The bundled map only uses buttons 0-10,
+    # which xpadneo numbers the same way (A B X Y LB RB View Menu Xbox LS RS,
+    # in event-code order), so the 11-button map is that file with its count.
+    home.file.".kodi/userdata/addon_data/peripheral.joystick/resources/buttonmaps/xml/linux/Xbox_Wireless_Controller_11b_9a.xml".source =
+      pkgs.runCommand "Xbox_Wireless_Controller_11b_9a.xml" { } ''
+        sed 's/buttoncount="15"/buttoncount="11"/' \
+          ${pkgs.kodiPackages.joystick}/share/kodi/addons/peripheral.joystick/resources/buttonmaps/xml/linux/Xbox_Wireless_Controller_15b_9a.xml \
+          > $out
+        grep -q 'buttoncount="11"' $out
+      '';
+
     home.stateVersion = "25.11";
     programs.home-manager.enable = true;
   };
