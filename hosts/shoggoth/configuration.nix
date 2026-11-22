@@ -240,6 +240,18 @@ in
     KERNEL=="cec[0-9]*", TAG+="uaccess", GROUP="video", MODE="0660"
   '';
 
+  # Xbox controllers over Bluetooth. The nixpkgs package ships only the
+  # kernel module; xpadneo's udev rules bind supported controllers to it,
+  # give the seat user its input device, and hide the raw HID node so games
+  # do not read both.
+  hardware.xpadneo.enable = true;
+  services.udev.packages = [
+    (pkgs.runCommand "xpadneo-udev-rules" { } ''
+      mkdir -p $out/lib/udev/rules.d
+      cp ${config.boot.kernelPackages.xpadneo.src}/hid-xpadneo/etc-udev-rules.d/*.rules $out/lib/udev/rules.d/
+    '')
+  ];
+
   # ── Always-on ─────────────────────────────────────────────────────
 
   # iTCO_wdt resets the board when systemd stops petting it, which catches

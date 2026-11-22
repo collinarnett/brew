@@ -10,6 +10,8 @@
       "/var/lib/nixos"
       "/var/lib/sops-nix"
       "/var/log"
+      # Bluetooth pairings, so the controller reconnects after a reboot.
+      "/var/lib/bluetooth"
     ];
     files = [ "/etc/machine-id" ];
   };
