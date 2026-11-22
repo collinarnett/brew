@@ -8,17 +8,41 @@ let
   # Kodi is the 10-foot interface. Jellyfin is a first-class addon; the
   # inputstream/sendtokodi/upnext addons cover adaptive streams, phone-to-Kodi
   # casting, and next-episode prompts.
-  kodi = pkgs.kodi-wayland.withPackages (
-    kodiPkgs:
-    with kodiPkgs;
-    [
-      jellyfin
-      inputstream-adaptive
-      sendtokodi
-      upnext
-    ]
-    ++ [ (toKodiAddon estuaryDracula) ]
-  );
+  kodi =
+    (pkgs.kodi-wayland.withPackages (
+      kodiPkgs:
+      with kodiPkgs;
+      [
+        jellyfin
+        inputstream-adaptive
+        sendtokodi
+        upnext
+      ]
+      ++ [ (toKodiAddon estuaryDracula) ]
+    )).overrideAttrs
+      (old: {
+        # Kodi registers an add-on it has not seen before as disabled, and
+        # prompts to enable it, unless system/addon-manifest.xml lists it.
+        # Every add-on in the environment is listed as optional: enabled on
+        # first sight, still switchable in the UI.
+        postBuild = old.postBuild + ''
+          kodiSystem=$(readlink $out/share/kodi/system)
+          rm $out/share/kodi/system
+          mkdir $out/share/kodi/system
+          ln -s $kodiSystem/* $out/share/kodi/system/
+          rm $out/share/kodi/system/addon-manifest.xml
+          {
+            sed '/<\/addons>/d' $kodiSystem/addon-manifest.xml
+            for addon in $out/share/kodi/addons/*; do
+              id=$(basename $addon)
+              if ! grep -q ">$id</addon>" $kodiSystem/addon-manifest.xml; then
+                echo "  <addon optional=\"true\">$id</addon>"
+              fi
+            done
+            echo '</addons>'
+          } > $out/share/kodi/system/addon-manifest.xml
+        '';
+      });
 
   # Dracula palette (draculatheme.com/spec) as an Estuary colour theme.
   # withPackages merges every addon's share/ tree into KODI_HOME, so this file
