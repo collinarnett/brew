@@ -18,7 +18,22 @@ let
         sendtokodi
         upnext
       ]
-      ++ [ (toKodiAddon estuaryDracula) ]
+      ++ [
+        (toKodiAddon estuaryDracula)
+        # Lists the Moonlight hosts' games, with box art, under the Games
+        # section and starts them with `moonlight stream`.
+        (buildKodiAddon rec {
+          pname = "moonlight-qt";
+          namespace = "plugin.program.moonlight-qt";
+          version = "0.6.0";
+          src = pkgs.fetchFromGitHub {
+            owner = "veldenb";
+            repo = namespace;
+            rev = "v${version}";
+            hash = "sha256-Q0MkY2n0rq8ESCxwfE2jIJKewQAxkkYU1nxirGUKkGY=";
+          };
+        })
+      ]
     )).overrideAttrs
       (old: {
         # Kodi registers an add-on it has not seen before as disabled, and
@@ -92,14 +107,6 @@ let
   favouriteCommands = {
     Netflix = firefoxKiosk "https://www.netflix.com/browse";
     Crunchyroll = firefoxKiosk "https://www.crunchyroll.com";
-    # Steam Big Picture from vampire's moonshine host, where "Steam" is the
-    # application title services.moonshine declares.
-    Steam = [
-      "${config.security.wrapperDir}/moonlight"
-      "stream"
-      "vampire.clan"
-      "Steam"
-    ];
   };
 
   favourites = pkgs.writeText "favourites.xml" ''
@@ -258,7 +265,18 @@ in
   services.cage = {
     enable = true;
     user = config.brew.user;
-    program = "${kodi}/bin/kodi-standalone";
+    # Moonlight starts from its Kodi add-on through `systemd-run --user`, so
+    # it reaches cage's display only when the user manager has WAYLAND_DISPLAY.
+    program = lib.getExe (
+      pkgs.writeShellApplication {
+        name = "kodi-session";
+        runtimeInputs = [ pkgs.systemd ];
+        text = ''
+          systemctl --user import-environment WAYLAND_DISPLAY
+          exec ${kodi}/bin/kodi-standalone
+        '';
+      }
+    );
   };
   # The getty module pulls autovt@tty1 into getty.target unless a display
   # manager owns tty1, and the cage module does not count as one. Every
@@ -323,6 +341,20 @@ in
     # Kodi reads favourites.xml from userdata; this is where the Netflix and
     # Crunchyroll launcher entries live.
     home.file.".kodi/userdata/favourites.xml".source = favourites;
+
+    # plugin.program.moonlight-qt downloads its own Moonlight unless this path
+    # holds one, and has no setting to use the system's.
+    home.file.".kodi/userdata/addon_data/plugin.program.moonlight-qt/moonlight-qt/bin/moonlight-qt".source =
+      config.home-manager.users.${config.brew.user}.lib.file.mkOutOfStoreSymlink
+        "${config.security.wrapperDir}/moonlight";
+    # The add-on runs this in place of its own bootstrap, which prepares the
+    # Moonlight it downloads. The add-on reads the game list and box art from
+    # Moonlight's config and cache under this HOME.
+    home.file.".kodi/userdata/addon_data/plugin.program.moonlight-qt/bootstrap_moonlight-qt.local.sh".text =
+      ''
+        export HOME="$ADDON_PROFILE_PATH/moonlight-home"
+        exec ${config.security.wrapperDir}/moonlight "$@"
+      '';
 
     home.stateVersion = "25.11";
     programs.home-manager.enable = true;

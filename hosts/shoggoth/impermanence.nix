@@ -17,15 +17,14 @@
   environment.persistence."/persist/save" = {
     users.collin = {
       directories = [
-        # Jellyfin server login, Kodi settings, and the favourites launchers.
+        # Kodi settings and add-on data, including the Jellyfin login and
+        # Moonlight's pairing, game list and box art.
         {
           directory = ".kodi";
           mode = "0700";
         }
         # Firefox profile — the Netflix and Crunchyroll logins live here.
         ".mozilla"
-        # Moonlight's client certificate and its pairing with vampire.
-        ".config/Moonlight Game Streaming Project"
       ];
     };
   };
