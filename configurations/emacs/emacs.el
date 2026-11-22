@@ -508,13 +508,21 @@ heading to attach task descriptions."
 ;; the main class and be ignored. To set metals.* system properties, add them to
 ;; the devshell's metals (e.g. a wrapper) or JAVA_TOOL_OPTIONS there.
 (use-package lsp-metals
+  :preface
+  ;; lsp-mode reads these per buffer, so setting them buffer-locally confines
+  ;; semantic tokens to Scala. Enabled globally, lsp-mode also requests them
+  ;; from servers that advertise the capability but reject the request, such as
+  ;; haskell-language-server with its semanticTokens plugin off, and its error
+  ;; handler re-queues the request forever, pinning a core. Modifier faces are
+  ;; off because metals sends `abstract', which maps to `keyword'.
+  (defun brew/lsp-metals-semantic-tokens ()
+    (setq-local lsp-semantic-tokens-enable t)
+    (setq-local lsp-semantic-tokens-apply-modifiers nil))
   :custom
-  ;; Semantic highlighting. Requires lsp-mode's semantic tokens to be on; disable
-  ;; modifier faces because metals sends `abstract', which maps to `keyword'.
   (lsp-metals-enable-semantic-highlighting t)
-  (lsp-semantic-tokens-enable t)
-  (lsp-semantic-tokens-apply-modifiers nil)
-  :hook (scala-mode . lsp-deferred))
+  :hook
+  (scala-mode . brew/lsp-metals-semantic-tokens)
+  (scala-mode . lsp-deferred))
 
 (use-package scala-mode
   :interpreter ("scala" . scala-mode))
