@@ -290,6 +290,11 @@ in
     user = config.brew.user;
     program = "${kodi}/bin/kodi-standalone";
   };
+  # The getty module pulls autovt@tty1 into getty.target unless a display
+  # manager owns tty1, and the cage module does not count as one. Every
+  # switch-to-configuration then starts that getty, and cage's
+  # Conflicts=getty@tty1 stops Kodi.
+  systemd.targets.getty.wants = lib.mkForce [ ];
   # A TV that is off or on another input drops HDMI hotplug-detect, so cage
   # finds no output and exits; it then retries until the TV wakes and Kodi
   # comes up within one interval. StartLimitIntervalSec=0 keeps that retry
