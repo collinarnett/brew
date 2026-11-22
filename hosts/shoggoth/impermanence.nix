@@ -23,8 +23,10 @@
           directory = ".kodi";
           mode = "0700";
         }
-        # Firefox profile — the Netflix and Crunchyroll logins live here.
-        ".mozilla"
+        # Firefox profile, with the Netflix and Crunchyroll logins. Firefox
+        # creates new profiles under XDG_CONFIG_HOME unless ~/.mozilla/firefox
+        # already exists.
+        ".config/mozilla"
       ];
     };
   };
