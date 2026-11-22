@@ -211,31 +211,42 @@ let
     '';
   };
 
-  # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
-  # in the Widevine-capable firefox-esr from the firefox module, fullscreen.
-  # Launched from a Kodi favourite; closing the browser returns to Kodi, which
-  # keeps running under cage. Driving the browser needs a keyboard or air-mouse
-  # — CEC input reaches Kodi, not the browser surface.
-  streamingSites = {
-    "Netflix" = "https://www.netflix.com/browse";
-    "Crunchyroll" = "https://www.crunchyroll.com";
-  };
-  streamLauncher =
-    name: url:
+  # A favourite's System.Exec inherits Kodi's environment, and Kodi's wrapper
+  # prepends its own libraries to LD_LIBRARY_PATH; firefox-esr then loads
+  # Kodi's older NSS and exits before opening a window. Each launcher drops
+  # the wrapper's variables before handing over. The launched program takes
+  # the screen under cage, and quitting it returns to Kodi.
+  kodiLauncher =
+    name: command:
     pkgs.writeShellApplication {
-      name = "stream-${lib.toLower name}";
-      runtimeInputs = [ config.programs.firefox.package ];
-      text = "exec firefox-esr --kiosk ${lib.escapeShellArg url}";
+      name = "kodi-launch-${lib.toLower name}";
+      text = ''
+        unset LD_LIBRARY_PATH PYTHONPATH KODI_HOME
+        exec ${lib.escapeShellArgs command}
+      '';
     };
-  launchers = lib.mapAttrs streamLauncher streamingSites;
+
+  # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
+  # in the Widevine-capable firefox-esr from the firefox module. Driving the
+  # browser needs a keyboard or air-mouse — CEC input reaches Kodi, not the
+  # browser surface.
+  firefoxKiosk = url: [
+    (lib.getExe' config.programs.firefox.package "firefox-esr")
+    "--kiosk"
+    url
+  ];
+  favouriteCommands = {
+    Netflix = firefoxKiosk "https://www.netflix.com/browse";
+    Crunchyroll = firefoxKiosk "https://www.crunchyroll.com";
+  };
 
   favourites = pkgs.writeText "favourites.xml" ''
     <favourites>
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
-        name: _:
-        ''<favourite name="${name}">System.Exec("${launchers.${name}}/bin/stream-${lib.toLower name}")</favourite>''
-      ) streamingSites
+        name: command:
+        ''<favourite name="${name}">System.Exec("${lib.getExe (kodiLauncher name command)}")</favourite>''
+      ) favouriteCommands
     )}
     </favourites>
   '';
