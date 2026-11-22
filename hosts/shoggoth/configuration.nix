@@ -118,7 +118,15 @@ in
       };
       efi.canTouchEfiVariables = true;
     };
-    kernelParams = [ "nohibernate" ];
+    kernelParams = [
+      "nohibernate"
+      # The board has no out-of-band management, so a wedged kernel otherwise
+      # waits for someone at the power button. Oopses and soft lockups panic,
+      # and a panic reboots after 10 seconds.
+      "oops=panic"
+      "softlockup_panic=1"
+      "panic=10"
+    ];
     supportedFilesystems = [
       "vfat"
       "zfs"
@@ -204,6 +212,13 @@ in
   '';
 
   # ── Always-on ─────────────────────────────────────────────────────
+
+  # iTCO_wdt resets the board when systemd stops petting it, which catches
+  # hangs that never reach a panic, including a stalled reboot.
+  systemd.settings.Manager = {
+    RuntimeWatchdogSec = "30s";
+    RebootWatchdogSec = "2min";
+  };
 
   # A couch machine stays up so Kodi is already on the HDMI input when the TV
   # wakes; a TV that is off drops HPD and a Wayland compositor handed an
