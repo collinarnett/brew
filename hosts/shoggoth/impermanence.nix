@@ -24,6 +24,8 @@
         }
         # Firefox profile — the Netflix and Crunchyroll logins live here.
         ".mozilla"
+        # Moonlight's client certificate and its pairing with vampire.
+        ".config/Moonlight Game Streaming Project"
       ];
     };
   };

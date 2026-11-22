@@ -238,6 +238,14 @@ let
   favouriteCommands = {
     Netflix = firefoxKiosk "https://www.netflix.com/browse";
     Crunchyroll = firefoxKiosk "https://www.crunchyroll.com";
+    # Steam Big Picture from vampire's moonshine host, where "Steam" is the
+    # application title services.moonshine declares.
+    Steam = [
+      "${config.security.wrapperDir}/moonlight"
+      "stream"
+      "vampire.clan"
+      "Steam"
+    ];
   };
 
   favourites = pkgs.writeText "favourites.xml" ''
@@ -461,6 +469,12 @@ in
   };
 
   programs.zsh.enable = true;
+  programs.moonlight-qt = {
+    enable = true;
+    # No rtkit on this host, so this is the only way Moonlight can raise
+    # the priority of its decode and audio threads.
+    capSysNice = true;
+  };
 
   environment.systemPackages = with pkgs; [
     libcec
