@@ -135,6 +135,9 @@ let
       }
       set_setting SyncInstallRunDone true
       set_setting kodiCompanion "$kodiCompanion"
+      # Add-on mode streams over HTTP. Native mode plays the server's own
+      # filesystem paths, which do not exist on this host.
+      set_setting useDirectPaths 0
     '';
   };
 
