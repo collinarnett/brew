@@ -7,7 +7,8 @@
 let
   # Kodi is the 10-foot interface. Jellyfin is a first-class addon; the
   # inputstream/sendtokodi/upnext addons cover adaptive streams, phone-to-Kodi
-  # casting, and next-episode prompts.
+  # casting, and next-episode prompts, and joystick (peripheral.joystick)
+  # reads gamepads such as the Xbox controller.
   kodi =
     (pkgs.kodi-wayland.withPackages (
       kodiPkgs:
@@ -17,6 +18,7 @@ let
         inputstream-adaptive
         sendtokodi
         upnext
+        joystick
       ]
       ++ [
         (toKodiAddon estuaryDracula)
