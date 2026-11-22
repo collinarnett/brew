@@ -57,6 +57,11 @@ multifaceted, leverage, quietly* (as a marker of understated change),
 *really, throughline, seam, clearly, obviously, Additionally, Furthermore,
 Moreover*. [WP] [CL] [SP] [KAS] [AHS]
 
+*named* as the verb for choosing or filling in a value: "users who named
+a region", "Named a plan: 412", "the teams members named". Say what the
+person did with the form or field: *selected*, *chose*, *entered*,
+*listed*.
+
 ## Stock phrases
 
 "a testament to", "shed light on", "pave the way", "stands as", "serves
