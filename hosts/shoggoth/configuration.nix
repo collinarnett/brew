@@ -9,13 +9,37 @@ let
   # inputstream/sendtokodi/upnext addons cover adaptive streams, phone-to-Kodi
   # casting, and next-episode prompts.
   kodi = pkgs.kodi-wayland.withPackages (
-    kodiPkgs: with kodiPkgs; [
+    kodiPkgs:
+    with kodiPkgs;
+    [
       jellyfin
       inputstream-adaptive
       sendtokodi
       upnext
     ]
+    ++ [ (toKodiAddon estuaryDracula) ]
   );
+
+  # Dracula palette (draculatheme.com/spec) as an Estuary colour theme.
+  # withPackages merges every addon's share/ tree into KODI_HOME, so this file
+  # lands in Estuary's colors/ folder; pick it under Interface > Skin > Colours.
+  estuaryDracula = pkgs.writeTextDir "share/kodi/addons/skin.estuary/colors/dracula.xml" ''
+    <?xml version="1.0" encoding="UTF-8"?>
+    <colors>
+    	<color name="primary_background">FF44475A</color>
+    	<color name="secondary_background">33BD93F9</color>
+    	<color name="dialog_tint">FF282A36</color>
+    	<color name="background">FF282A36</color>
+    	<color name="white">FFF8F8F2</color>
+    	<color name="grey">FF6272A4</color>
+    	<color name="blue">FF8BE9FD</color>
+    	<color name="red">FFFF5555</color>
+    	<color name="button_focus">FFBD93F9</color>
+    	<color name="button_alt_focus">80BD93F9</color>
+    	<color name="selected">FFFF79C6</color>
+    	<color name="invalid">FFFF5555</color>
+    </colors>
+  '';
 
   # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
   # in the Widevine-capable firefox-esr from the firefox module, fullscreen.
