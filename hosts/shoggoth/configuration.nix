@@ -88,6 +88,10 @@ in
 
   # ── Hardware ──────────────────────────────────────────────────────
 
+  # The RTL8156B USB ethernet adapter needs rtl_nic/rtl8156b-2.fw; without
+  # it r8152 reports carrier but passes no traffic.
+  hardware.enableRedistributableFirmware = true;
+
   # Iris Xe decodes H.264/HEVC/VP9/AV1 in hardware; iHD is the VA-API driver
   # Kodi and Firefox use for it.
   hardware.graphics = {
