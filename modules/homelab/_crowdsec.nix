@@ -60,6 +60,21 @@ in
             labels.type = "nginx";
           }
         ];
+        # The clan yggdrasil service drops every source on the ygg
+        # interface that is not a clan machine or one of its
+        # extraYggdrasilIPs, so any event from the overlay range comes
+        # from a trusted peer. Banning one cuts that machine off from
+        # this host entirely.
+        parsers.s02Enrich = [
+          {
+            name = "brew/yggdrasil-whitelist";
+            description = "Never ban clan peers reaching this host over Yggdrasil";
+            whitelist = {
+              reason = "Clan Yggdrasil overlay";
+              cidr = [ "200::/7" ];
+            };
+          }
+        ];
       };
     };
 
