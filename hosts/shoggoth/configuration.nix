@@ -49,6 +49,7 @@ in
 {
   imports = [
     ./disko.nix
+    ./impermanence.nix
   ];
 
   # ── Brew Module Configuration ─────────────────────────────────────
@@ -69,20 +70,64 @@ in
       };
       efi.canTouchEfiVariables = true;
     };
-    initrd.availableKernelModules = [
-      "xhci_pci"
-      "thunderbolt"
-      "nvme"
-      "usb_storage"
-      "sd_mod"
+    kernelParams = [ "nohibernate" ];
+    supportedFilesystems = [
+      "vfat"
+      "zfs"
     ];
+    initrd = {
+      availableKernelModules = [
+        "xhci_pci"
+        "thunderbolt"
+        "nvme"
+        "usb_storage"
+        "sd_mod"
+      ];
+      supportedFilesystems.zfs = true;
+      systemd = {
+        # Roll the root dataset back to its empty snapshot every boot, so the
+        # system is reconstructed from the Nix store and /persist alone.
+        services.rollback = {
+          description = "Rollback ZFS datasets to a pristine state";
+          serviceConfig.Type = "oneshot";
+          unitConfig.DefaultDependencies = "no";
+          wantedBy = [ "initrd.target" ];
+          after = [ "zfs-import-zroot.service" ];
+          requires = [ "zfs-import-zroot.service" ];
+          before = [ "sysroot.mount" ];
+          path = with pkgs; [ zfs ];
+          script = ''
+            zfs rollback -r zroot/root@empty && echo "rollback complete"
+          '';
+        };
+        services.create-needed-for-boot-dirs = {
+          after = lib.mkForce [ "rollback.service" ];
+          wants = lib.mkForce [ "rollback.service" ];
+        };
+      };
+    };
     kernelModules = [ "kvm-intel" ];
+  };
+
+  fileSystems = {
+    "/persist" = {
+      device = "zroot/persist";
+      fsType = "zfs";
+      neededForBoot = true;
+    };
+    "/persist/save" = {
+      device = "zroot/persistSave";
+      fsType = "zfs";
+      neededForBoot = true;
+    };
   };
 
   # ── Networking ────────────────────────────────────────────────────
 
   networking = {
     hostName = "shoggoth";
+    # ZFS requires a stable 32-bit host id for pool ownership.
+    hostId = "e55c00ec";
     networkmanager.enable = true;
   };
 

@@ -182,6 +182,7 @@
             };
             shoggoth = {
               imports = brewNixosModules ++ [
+                inputs.impermanence.nixosModules.impermanence
                 "${inputs.nixos-hardware}/framework/13-inch/11th-gen-intel"
                 ./hosts/shoggoth/configuration.nix
                 machineBase
