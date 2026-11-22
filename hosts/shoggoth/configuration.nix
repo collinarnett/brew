@@ -65,6 +65,58 @@ let
     </colors>
   '';
 
+  jellyfinUrl = "https://media.trexd.dev";
+  jellyfinKey = config.clan.core.vars.generators.jellyfin-kodi.files.api_key;
+  jellyfinAddonData = "/home/${config.brew.user}/.kodi/userdata/addon_data/plugin.video.jellyfin";
+
+  # jellyfin-kodi signs in from data.json without a dialog when it holds the
+  # server Id, address, AccessToken and UserId, and skips its first-run mode
+  # and library prompts once SyncInstallRunDone is set. The server and user
+  # ids are looked up with the shared API key, so nothing is copied by hand.
+  jellyfinKodiLogin = pkgs.writeShellApplication {
+    name = "jellyfin-kodi-login";
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+      util-linux
+      xmlstarlet
+    ];
+    text = ''
+      token=$(< ${jellyfinKey.path})
+      header="Authorization: MediaBrowser Token=\"$token\""
+      info=$(curl -fsS --max-time 10 -H @<(echo "$header") ${jellyfinUrl}/System/Info)
+      users=$(curl -fsS --max-time 10 -H @<(echo "$header") ${jellyfinUrl}/Users)
+      userId=$(jq -r --arg name ${config.brew.user} '.[] | select(.Name == $name) | .Id' <<< "$users")
+      if [[ -z $userId ]]; then
+        echo "Jellyfin at ${jellyfinUrl} has no user named ${config.brew.user}" >&2
+        exit 1
+      fi
+
+      as_user() { runuser -u ${config.brew.user} -- "$@"; }
+      as_user mkdir -p ${jellyfinAddonData}
+      jq -n --argjson info "$info" --arg token "$token" --arg userId "$userId" '{
+        Servers: [{
+          Id: $info.Id,
+          Name: $info.ServerName,
+          address: "${jellyfinUrl}",
+          AccessToken: $token,
+          UserId: $userId,
+          DateLastAccessed: "2001-01-01T00:00:00Z"
+        }]
+      }' | as_user tee ${jellyfinAddonData}/data.json > /dev/null
+
+      settings=${jellyfinAddonData}/settings.xml
+      if [[ ! -f $settings ]]; then
+        echo '<settings version="2"></settings>' | as_user tee "$settings" > /dev/null
+      fi
+      as_user xmlstarlet ed -L \
+        -d '//setting[@id="SyncInstallRunDone"]' \
+        -s /settings -t elem -n setting -v true \
+        -i '/settings/setting[last()]' -t attr -n id -v SyncInstallRunDone \
+        "$settings"
+    '';
+  };
+
   # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
   # in the Widevine-capable firefox-esr from the firefox module, fullscreen.
   # Launched from a Kodi favourite; closing the browser returns to Kodi, which
@@ -249,6 +301,24 @@ in
     serviceConfig = {
       Restart = lib.mkForce "always";
       RestartSec = lib.mkForce 10;
+    };
+  };
+
+  clan.core.vars.generators.jellyfin-kodi = import ../../modules/homelab/_jellyfin-kodi-key.nix {
+    inherit pkgs;
+  };
+  # Wanted rather than required: with the server unreachable, Kodi still
+  # starts on the data.json persisted from the last successful run.
+  systemd.services.jellyfin-kodi-login = {
+    description = "Sign Kodi's Jellyfin add-on in with the shared API key";
+    wantedBy = [ "cage-tty1.service" ];
+    before = [ "cage-tty1.service" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    unitConfig.RequiresMountsFor = jellyfinAddonData;
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = lib.getExe jellyfinKodiLogin;
     };
   };
 
