@@ -141,6 +141,76 @@ let
     '';
   };
 
+  # The add-on fills Kodi's Movies, TV Shows and Music Videos sections only
+  # from libraries it has been told to sync; its own way of being told is the
+  # first-run picker. Once its library thread is up (jellyfin_startup), every
+  # video library missing from sync.json's whitelist is handed over in a
+  # SyncLibrary notification on Kodi's local JSON-RPC. FullSync refuses with a
+  # dialog while another sync runs, so a running sync (jellyfin_sync) defers
+  # to the next start.
+  jellyfinKodiLibraries = pkgs.writeShellApplication {
+    name = "jellyfin-kodi-libraries";
+    # The single-quoted jq programs reference jq variables ($label, $ids).
+    excludeShellChecks = [ "SC2016" ];
+    runtimeInputs = with pkgs; [
+      curl
+      jq
+      socat
+    ];
+    text = ''
+      rpc() {
+        jq -cn "$@" | socat -t 2 - TCP:127.0.0.1:9090 | jq -c 'select(.id == 1)'
+      }
+      property() {
+        rpc --arg label "Window(Home).Property($1)" \
+          '{jsonrpc: "2.0", id: 1, method: "XBMC.GetInfoLabels", params: {labels: [$label]}}' |
+          jq -r '.result[]'
+      }
+
+      for _ in $(seq 30); do
+        if [[ $(property jellyfin_startup) == true ]]; then
+          break
+        fi
+        sleep 1
+      done
+      if [[ $(property jellyfin_startup) != true ]]; then
+        echo "The Jellyfin add-on's library thread did not start within 30 seconds" >&2
+        exit 1
+      fi
+      if [[ $(property jellyfin_sync) == true ]]; then
+        echo "A Jellyfin library sync is already running; deferring to the next start"
+        exit 0
+      fi
+
+      server=$(jq '.Servers[0]' ${jellyfinAddonData}/data.json)
+      address=$(jq -r .address <<< "$server")
+      userId=$(jq -r .UserId <<< "$server")
+      header="Authorization: MediaBrowser Token=\"$(jq -r .AccessToken <<< "$server")\""
+      views=$(curl -fsS --max-time 10 -H @<(echo "$header") "$address/Users/$userId/Views")
+
+      if [[ -f ${jellyfinAddonData}/sync.json ]]; then
+        synced=$(jq -c '[.Whitelist[] | sub("^Mixed:"; "")]' ${jellyfinAddonData}/sync.json)
+      else
+        synced='[]'
+      fi
+      missing=$(jq -r --argjson synced "$synced" '
+        [.Items[]
+          | select(.CollectionType | IN("movies", "tvshows", "musicvideos"))
+          | .Id
+          | select(IN($synced[]) | not)]
+        | join(",")' <<< "$views")
+      if [[ -z $missing ]]; then
+        exit 0
+      fi
+
+      echo "Syncing Jellyfin libraries $missing"
+      rpc --arg ids "$missing" '{
+        jsonrpc: "2.0", id: 1, method: "JSONRPC.NotifyAll",
+        params: {sender: "plugin.video.jellyfin", message: "SyncLibrary", data: [{Id: $ids}]}
+      }' | jq -e '.result == "OK"' > /dev/null
+    '';
+  };
+
   # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
   # in the Widevine-capable firefox-esr from the firefox module, fullscreen.
   # Launched from a Kodi favourite; closing the browser returns to Kodi, which
@@ -348,6 +418,18 @@ in
     serviceConfig = {
       Type = "oneshot";
       ExecStart = lib.getExe jellyfinKodiLogin;
+    };
+  };
+  # Pulled in by every cage start, so a library added to Jellyfin later is
+  # synced the next time Kodi starts.
+  systemd.services.jellyfin-kodi-libraries = {
+    description = "Sync Jellyfin's video libraries into Kodi";
+    wantedBy = [ "cage-tty1.service" ];
+    after = [ "cage-tty1.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = config.brew.user;
+      ExecStart = lib.getExe jellyfinKodiLibraries;
     };
   };
 
