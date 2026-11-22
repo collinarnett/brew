@@ -66,6 +66,9 @@ let
   '';
 
   jellyfinUrl = "https://media.trexd.dev";
+  # Jellyfin's SSO plugin names each user after the Kanidm person that signed
+  # in, declared as persons.trexd in the homelab Kanidm module.
+  jellyfinUser = "trexd";
   jellyfinKey = config.clan.core.vars.generators.jellyfin-kodi.files.api_key;
   jellyfinAddonData = "/home/${config.brew.user}/.kodi/userdata/addon_data/plugin.video.jellyfin";
 
@@ -86,9 +89,9 @@ let
       header="Authorization: MediaBrowser Token=\"$token\""
       info=$(curl -fsS --max-time 10 -H @<(echo "$header") ${jellyfinUrl}/System/Info)
       users=$(curl -fsS --max-time 10 -H @<(echo "$header") ${jellyfinUrl}/Users)
-      userId=$(jq -r --arg name ${config.brew.user} '.[] | select(.Name == $name) | .Id' <<< "$users")
+      userId=$(jq -r --arg name ${jellyfinUser} '.[] | select(.Name == $name) | .Id' <<< "$users")
       if [[ -z $userId ]]; then
-        echo "Jellyfin at ${jellyfinUrl} has no user named ${config.brew.user}" >&2
+        echo "Jellyfin at ${jellyfinUrl} has no user named ${jellyfinUser}" >&2
         exit 1
       fi
 
@@ -105,15 +108,33 @@ let
         }]
       }' | as_user tee ${jellyfinAddonData}/data.json > /dev/null
 
+      # The add-on probes the server's Kodi Sync Queue plugin on start and,
+      # finding none, shows a dialog before turning kodiCompanion off; the
+      # same probe here sets it up front.
+      companion=$(curl -sS --max-time 10 -w '\n%{http_code}' -H @<(echo "$header") \
+        ${jellyfinUrl}/Jellyfin.Plugin.KodiSyncQueue/GetPluginSettings)
+      case ''${companion##*$'\n'} in
+        200) kodiCompanion=$(jq -r '.IsEnabled == true' <<< "''${companion%$'\n'*}") ;;
+        404) kodiCompanion=false ;;
+        *)
+          echo "Unexpected response probing Kodi Sync Queue at ${jellyfinUrl}: $companion" >&2
+          exit 1
+          ;;
+      esac
+
       settings=${jellyfinAddonData}/settings.xml
       if [[ ! -f $settings ]]; then
         echo '<settings version="2"></settings>' | as_user tee "$settings" > /dev/null
       fi
-      as_user xmlstarlet ed -L \
-        -d '//setting[@id="SyncInstallRunDone"]' \
-        -s /settings -t elem -n setting -v true \
-        -i '/settings/setting[last()]' -t attr -n id -v SyncInstallRunDone \
-        "$settings"
+      set_setting() {
+        as_user xmlstarlet ed -L \
+          -d "//setting[@id=\"$1\"]" \
+          -s /settings -t elem -n setting -v "$2" \
+          -i '/settings/setting[last()]' -t attr -n id -v "$1" \
+          "$settings"
+      }
+      set_setting SyncInstallRunDone true
+      set_setting kodiCompanion "$kodiCompanion"
     '';
   };
 
