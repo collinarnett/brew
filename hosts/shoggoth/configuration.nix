@@ -126,6 +126,9 @@ in
     firefox.enable = true;
     pipewire.enable = true;
   };
+  # Netflix and Crunchyroll lay out at 1080p proportions on the 4K TV,
+  # readable from across the room.
+  programs.firefox.preferences."layout.css.devPixelsPerPx" = "2";
 
   # ── Boot & Storage ────────────────────────────────────────────────
 
