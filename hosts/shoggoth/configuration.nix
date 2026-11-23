@@ -157,6 +157,10 @@ in
       "oops=panic"
       "softlockup_panic=1"
       "panic=10"
+      # USB link power management on the RTL8156B (Framework's ethernet
+      # expansion card chip) disconnects it from the bus; "k" disables LPM
+      # for that device only.
+      "usbcore.quirks=0bda:8156:k"
     ];
     supportedFilesystems = [
       "vfat"
@@ -220,9 +224,14 @@ in
 
   # ── Hardware ──────────────────────────────────────────────────────
 
-  # The RTL8156B USB ethernet adapter needs rtl_nic/rtl8156b-2.fw; without
-  # it r8152 reports carrier but passes no traffic.
+  # r8152 loads rtl_nic/rtl8156b-2.fw into the RTL8156B USB ethernet adapter.
   hardware.enableRedistributableFirmware = true;
+
+  # nixos-hardware's laptop profile turns on TLP, whose USB autosuspend
+  # covers the ethernet adapter. Autosuspend is a known cause of RTL8156B
+  # adapters reporting carrier while passing no traffic, and an always-on
+  # box has no battery for it to save.
+  services.tlp.enable = false;
 
   # Iris Xe decodes H.264/HEVC/VP9/AV1 in hardware; iHD is the VA-API driver
   # Kodi and Firefox use for it.
