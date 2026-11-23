@@ -22,6 +22,8 @@ let
       ]
       ++ [
         (toKodiAddon estuaryDracula)
+        # Outranks Estuary's own Pointer.xml in the merged environment.
+        (lib.hiPrio (toKodiAddon estuaryPointer))
         # Lists the Moonlight hosts' games, with box art, under the Games
         # section and starts them with `moonlight stream`.
         (buildKodiAddon rec {
@@ -82,6 +84,41 @@ let
     </colors>
   '';
 
+  # Netflix and Crunchyroll lay out at 1080p proportions on the 4K TV,
+  # readable from across the room.
+  tvScale = 2;
+  pointerCursor = config.home-manager.users.${config.brew.user}.home.pointerCursor;
+
+  # Estuary draws its own pointer image. This Pointer.xml draws the cursor
+  # theme's arrow instead, from its smallest image of at least the pointer
+  # cursor size (or its largest), at that size and shifted so the theme's
+  # hotspot sits on the pointer position. Kodi draws the pointer window
+  # without skin scaling, so its sizes are screen pixels.
+  estuaryPointer =
+    pkgs.runCommand "estuary-pointer-${pointerCursor.name}" { nativeBuildInputs = [ pkgs.xcur2png ]; }
+      ''
+        skin=$out/share/kodi/addons/skin.estuary
+        mkdir -p $skin/xml $skin/media
+        xcur2png -q -d . -c images.conf \
+          ${pointerCursor.package}/share/icons/${pointerCursor.name}/cursors/left_ptr
+        read -r size xhot yhot image _ < <(
+          grep -v '^#' images.conf | sort -n |
+            awk '$1 >= ${toString pointerCursor.size} { print; found = 1; exit } { last = $0 } END { if (!found) print last }'
+        )
+        cp "$image" $skin/media/pointer-${pointerCursor.name}.png
+        pixels=${toString pointerCursor.size}
+        left=$(( -xhot * pixels / size ))
+        top=$(( -yhot * pixels / size ))
+        {
+          echo '<?xml version="1.0" encoding="UTF-8"?>'
+          echo '<window><controls>'
+          for id in 1 2 3 4; do
+            echo "<control type=\"image\" id=\"$id\"><left>$left</left><top>$top</top><width>$pixels</width><height>$pixels</height><texture>$skin/media/pointer-${pointerCursor.name}.png</texture></control>"
+          done
+          echo '</controls></window>'
+        } > $skin/xml/Pointer.xml
+      '';
+
   # A favourite's System.Exec inherits Kodi's environment, and Kodi's wrapper
   # prepends its own libraries to LD_LIBRARY_PATH; firefox-esr then loads
   # Kodi's older NSS and exits before opening a window. Each launcher drops
@@ -135,9 +172,7 @@ in
     firefox.enable = true;
     pipewire.enable = true;
   };
-  # Netflix and Crunchyroll lay out at 1080p proportions on the 4K TV,
-  # readable from across the room.
-  programs.firefox.preferences."layout.css.devPixelsPerPx" = "2";
+  programs.firefox.preferences."layout.css.devPixelsPerPx" = toString tvScale;
 
   # ── Boot & Storage ────────────────────────────────────────────────
 
@@ -313,14 +348,21 @@ in
   services.cage = {
     enable = true;
     user = config.brew.user;
+    # cage, Firefox and Moonlight draw the desktop cursor theme at the TV
+    # pointer size.
+    environment = {
+      XCURSOR_THEME = pointerCursor.name;
+      XCURSOR_SIZE = toString pointerCursor.size;
+    };
     # Moonlight starts from its Kodi add-on through `systemd-run --user`, so
-    # it reaches cage's display only when the user manager has WAYLAND_DISPLAY.
+    # it reaches cage's display and cursor theme only when the user manager
+    # has them.
     program = lib.getExe (
       pkgs.writeShellApplication {
         name = "kodi-session";
         runtimeInputs = [ pkgs.systemd ];
         text = ''
-          systemctl --user import-environment WAYLAND_DISPLAY
+          systemctl --user import-environment WAYLAND_DISPLAY XCURSOR_THEME XCURSOR_SIZE
           exec ${kodi}/bin/kodi-standalone
         '';
       }
@@ -385,6 +427,13 @@ in
   home-manager.users.${config.brew.user} = {
     home.username = config.brew.user;
     home.homeDirectory = "/home/${config.brew.user}";
+
+    # The Dracula GTK theme and the desktop cursor theme, which Kodi, cage and
+    # Firefox draw.
+    brew.gtk.enable = true;
+    # Pointer size in TV pixels, readable from across the room. Kodi, cage and
+    # Firefox all draw the pointer at this size.
+    home.pointerCursor.size = 96;
 
     # Kodi reads favourites.xml from userdata; this is where the Netflix and
     # Crunchyroll launcher entries live.
