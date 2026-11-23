@@ -376,13 +376,20 @@ in
     # Moonlight starts from its Kodi add-on through `systemd-run --user`, so
     # it reaches cage's display and cursor theme only when the user manager
     # has them.
+    #
+    # On SIGTERM cage disconnects its clients, which often crashes Kodi, and
+    # then waits for its child without a timeout. kodi-standalone would
+    # relaunch the crashed Kodi into a compositor that no longer answers,
+    # holding the stop until systemd's SIGKILL 90 seconds later. Kodi runs
+    # directly instead, and Restart=always on cage-tty1 brings the session
+    # back after a crash.
     program = lib.getExe (
       pkgs.writeShellApplication {
         name = "kodi-session";
         runtimeInputs = [ pkgs.systemd ];
         text = ''
           systemctl --user import-environment WAYLAND_DISPLAY XCURSOR_THEME XCURSOR_SIZE
-          exec ${kodi}/bin/kodi-standalone
+          exec ${kodi}/bin/kodi --standalone
         '';
       }
     );
