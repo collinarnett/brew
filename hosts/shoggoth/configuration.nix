@@ -251,6 +251,26 @@ in
     KERNEL=="cec[0-9]*", TAG+="uaccess", GROUP="video", MODE="0660"
   '';
 
+  # The bare mainboard has no speakers, but its codec still reports a
+  # speaker route of unknown availability, which ties with the connected
+  # HDMI route in WirePlumber's profile ranking and wins on priority. The
+  # card gets the HDMI mappings of PipeWire's default profile set only, so
+  # the profile chosen is the one whose HDMI port has the TV.
+  services.pipewire.wireplumber.extraConfig."51-hdmi-only" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [ { "device.name" = "alsa_card.pci-0000_00_1f.3"; } ];
+        actions.update-props."device.profile-set" = toString (
+          pkgs.runCommand "hdmi-only.conf" { } ''
+            awk '/^\[/ { keep = /^\[General\]/ || /^\[Mapping hdmi-/ } keep' \
+              ${config.services.pipewire.package}/share/alsa-card-profile/mixer/profile-sets/default.conf > $out
+            grep -q '^\[Mapping hdmi-stereo\]' $out
+          ''
+        );
+      }
+    ];
+  };
+
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
   # kernel module; xpadneo's udev rules bind supported controllers to it,
   # give the seat user its input device, and hide the raw HID node so games
