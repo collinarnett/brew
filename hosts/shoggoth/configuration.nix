@@ -265,7 +265,15 @@ in
     hostName = "shoggoth";
     # ZFS requires a stable 32-bit host id for pool ownership.
     hostId = "e55c00ec";
-    networkmanager.enable = true;
+    networkmanager = {
+      enable = true;
+      # Some boots the ethernet adapter gets carrier but no DHCP lease.
+      # NetworkManager logs only warnings by default, which records the
+      # timeout and nothing else; INFO adds device state changes and DHCP
+      # TRACE adds each packet sent and received.
+      logLevel = "INFO";
+      settings.logging.domains = "DEFAULT,DHCP:TRACE";
+    };
   };
 
   # ── Hardware ──────────────────────────────────────────────────────
