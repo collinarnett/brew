@@ -25,6 +25,15 @@ inputs: final: prev: {
     };
   });
 
+  # Kodi decides whether the compositor draws a cursor only when the pointer
+  # enters its surface, and at that point it still asks for the theme arrow.
+  # Fullscreen under cage the pointer never re-enters, so that arrow stays
+  # beside Kodi's own pointer. The patch sends the change as soon as Kodi
+  # makes it.
+  kodi-wayland = prev.kodi-wayland.overrideAttrs (old: {
+    patches = old.patches ++ [ ./patches/kodi-wayland-apply-os-cursor-visibility.patch ];
+  });
+
   # Monica 4 has no single sign-on; this signs in the user the homelab's
   # forward-auth proxy has already identified (see modules/homelab/_monica.nix).
   monica = prev.monica.overrideAttrs (old: {

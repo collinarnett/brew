@@ -1,0 +1,84 @@
+--- a/xbmc/windowing/wayland/WinSystemWayland.cpp
++++ b/xbmc/windowing/wayland/WinSystemWayland.cpp
+@@ -1096,7 +1096,21 @@
+ 
+ void CWinSystemWayland::ShowOSMouse(bool show)
+ {
++  std::unique_lock<CCriticalSection> lock(m_seatsMutex);
++  if (show == m_osCursorVisible)
++    return;
+   m_osCursorVisible = show;
++
++  // The compositor shows the cursor from the last set_cursor request, and
++  // OnSetCursor sends one only when the pointer enters. A fullscreen Kodi
++  // under a kiosk compositor never sees the pointer re-enter, so the change
++  // is applied to every seat now.
++  for (auto const& [seatGlobalName, pointerEnterSerial] : m_pointerEnterSerials)
++  {
++    auto seatI = m_seats.find(seatGlobalName);
++    if (seatI != m_seats.end())
++      ApplyCursor(seatI->second, pointerEnterSerial);
++  }
+ }
+ 
+ void CWinSystemWayland::LoadDefaultCursor()
+@@ -1164,6 +1178,7 @@
+     m_seatInputProcessing->RemoveSeat(&seatI->second);
+     m_windowDecorator->RemoveSeat(&seatI->second);
+     m_seats.erase(name);
++    m_pointerEnterSerials.erase(name);
+   }
+ }
+ 
+@@ -1252,23 +1267,30 @@
+ 
+ void CWinSystemWayland::OnSetCursor(std::uint32_t seatGlobalName, std::uint32_t serial)
+ {
++  std::unique_lock<CCriticalSection> lock(m_seatsMutex);
+   auto seatI = m_seats.find(seatGlobalName);
+   if (seatI == m_seats.end())
+   {
+     return;
+   }
+ 
++  m_pointerEnterSerials[seatGlobalName] = serial;
++  ApplyCursor(seatI->second, serial);
++}
++
++void CWinSystemWayland::ApplyCursor(CSeat& seat, std::uint32_t pointerEnterSerial)
++{
+   if (m_osCursorVisible)
+   {
+     LoadDefaultCursor();
+     if (m_cursorSurface) // Cursor loading could have failed
+     {
+-      seatI->second.SetCursor(serial, m_cursorSurface, m_cursorImage.hotspot_x(), m_cursorImage.hotspot_y());
++      seat.SetCursor(pointerEnterSerial, m_cursorSurface, m_cursorImage.hotspot_x(), m_cursorImage.hotspot_y());
+     }
+   }
+   else
+   {
+-    seatI->second.SetCursor(serial, wayland::surface_t{}, 0, 0);
++    seat.SetCursor(pointerEnterSerial, wayland::surface_t{}, 0, 0);
+   }
+ }
+ 
+--- a/xbmc/windowing/wayland/WinSystemWayland.h
++++ b/xbmc/windowing/wayland/WinSystemWayland.h
+@@ -144,6 +144,7 @@
+   void OnOutputRemoved(std::uint32_t name);
+ 
+   void LoadDefaultCursor();
++  void ApplyCursor(CSeat& seat, std::uint32_t pointerEnterSerial);
+   void SendFocusChange(bool focus);
+   bool SetResolutionExternal(bool fullScreen, RESOLUTION_INFO const& res);
+   void SetResolutionInternal(CSizeInt size, int scale, IShellSurface::StateBitset state, bool sizeIncludesDecoration, bool mustAck = false, std::uint32_t configureSerial = 0u);
+@@ -209,6 +210,8 @@
+   // Seat handling
+   // -------------
+   std::map<std::uint32_t, CSeat> m_seats;
++  /// serial of the latest pointer enter on each seat, keyed like m_seats
++  std::map<std::uint32_t, std::uint32_t> m_pointerEnterSerials;
+   CCriticalSection m_seatsMutex;
+   std::unique_ptr<CSeatInputProcessing> m_seatInputProcessing;
+   std::map<std::uint32_t, std::shared_ptr<COutput>> m_outputs;
