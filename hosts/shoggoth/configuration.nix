@@ -60,6 +60,17 @@ let
             done
             echo '</addons>'
           } > $out/share/kodi/system/addon-manifest.xml
+
+          # Kodi suspends the machine when the TV reports standby over CEC
+          # unless told otherwise, and a suspended shoggoth stays off the
+          # network until someone presses its power button. The default action
+          # becomes None (string 36028); it stays changeable under the CEC
+          # adapter's settings.
+          rm $out/share/kodi/system/peripherals.xml
+          sed 's/\(key="standby_pc_on_tv_standby" type="enum" value="\)13011"/\136028"/' \
+            $kodiSystem/peripherals.xml > $out/share/kodi/system/peripherals.xml
+          grep -q 'key="standby_pc_on_tv_standby" type="enum" value="36028"' \
+            $out/share/kodi/system/peripherals.xml
         '';
       });
 
