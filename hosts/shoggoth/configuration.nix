@@ -271,6 +271,11 @@ in
     ];
   };
 
+  # The TV remote sets the loudness; PipeWire passes audio through at full scale.
+  services.pipewire.wireplumber.extraConfig."52-full-volume" = {
+    "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
+  };
+
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
   # kernel module; xpadneo's udev rules bind supported controllers to it,
   # give the seat user its input device, and hide the raw HID node so games
