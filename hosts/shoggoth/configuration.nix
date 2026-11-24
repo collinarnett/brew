@@ -64,13 +64,29 @@ let
           # Kodi suspends the machine when the TV reports standby over CEC
           # unless told otherwise, and a suspended shoggoth stays off the
           # network until someone presses its power button. The default action
-          # becomes None (string 36028); it stays changeable under the CEC
-          # adapter's settings.
+          # becomes None (string 36028).
+          #
+          # The TV goes into CEC standby when Kodi's screensaver starts, which
+          # by default is after 15 idle minutes. Kodi skips the standby while a
+          # video plays, paused included.
+          #
+          # These defaults stay changeable in the UI.
           rm $out/share/kodi/system/peripherals.xml
-          sed 's/\(key="standby_pc_on_tv_standby" type="enum" value="\)13011"/\136028"/' \
+          sed -e 's/\(key="standby_pc_on_tv_standby" type="enum" value="\)13011"/\136028"/' \
+            -e 's/\(key="cec_standby_screensaver" type="bool" value="\)0"/\11"/' \
             $kodiSystem/peripherals.xml > $out/share/kodi/system/peripherals.xml
+          grep -q 'key="cec_standby_screensaver" type="bool" value="1"' \
+            $out/share/kodi/system/peripherals.xml
           grep -q 'key="standby_pc_on_tv_standby" type="enum" value="36028"' \
             $out/share/kodi/system/peripherals.xml
+          rm $out/share/kodi/system/settings
+          mkdir $out/share/kodi/system/settings
+          ln -s $kodiSystem/settings/* $out/share/kodi/system/settings/
+          rm $out/share/kodi/system/settings/settings.xml
+          sed '/id="screensaver.time"/,/<\/default>/s|<default>3</default>|<default>15</default>|' \
+            $kodiSystem/settings/settings.xml > $out/share/kodi/system/settings/settings.xml
+          grep -A2 'id="screensaver.time"' $out/share/kodi/system/settings/settings.xml \
+            | grep -q '<default>15</default>'
         '';
       });
 
@@ -130,42 +146,69 @@ let
         } > $skin/xml/Pointer.xml
       '';
 
+  # Kodi keeps counting idle time while another program covers it, and its
+  # screensaver puts the TV into standby. A program launched from Kodi holds
+  # that timer for as long as it plays video.
+  holdKodiScreensaver = pkgs.writeShellApplication {
+    name = "hold-kodi-screensaver";
+    text = ''
+      case "$1" in
+        true | false) ;;
+        *)
+          echo "usage: hold-kodi-screensaver true|false" >&2
+          exit 2
+          ;;
+      esac
+      ${pkgs.kodi-wayland}/bin/kodi-send --action="InhibitScreensaver($1)" >/dev/null
+    '';
+  };
+
   # A favourite's System.Exec inherits Kodi's environment, and Kodi's wrapper
   # prepends its own libraries to LD_LIBRARY_PATH; firefox-esr then loads
   # Kodi's older NSS and exits before opening a window. Each launcher drops
-  # the wrapper's variables before handing over. The launched program takes
-  # the screen under cage, and quitting it returns to Kodi.
-  kodiLauncher =
-    name: command:
-    pkgs.writeShellApplication {
-      name = "kodi-launch-${lib.toLower name}";
-      text = ''
-        unset LD_LIBRARY_PATH PYTHONPATH KODI_HOME
-        exec ${lib.escapeShellArgs command}
-      '';
-    };
-
+  # the wrapper's variables before handing over. Firefox takes the screen
+  # under cage, and quitting it returns to Kodi.
+  #
   # Netflix and Crunchyroll have no workable Kodi addon on NixOS, so each opens
   # in the Widevine-capable firefox-esr from the firefox module. Driving the
   # browser needs a keyboard or air-mouse — CEC input reaches Kodi, not the
-  # browser surface.
-  firefoxKiosk = url: [
-    (lib.getExe' config.programs.firefox.package "firefox-esr")
-    "--kiosk"
-    url
-  ];
-  favouriteCommands = {
-    Netflix = firefoxKiosk "https://www.netflix.com/browse";
-    Crunchyroll = firefoxKiosk "https://www.crunchyroll.com";
+  # browser surface. Firefox reports playback through MPRIS, and the launcher
+  # holds Kodi's idle timer while it reports Playing.
+  firefoxKiosk =
+    name: url:
+    pkgs.writeShellApplication {
+      name = "kodi-launch-${lib.toLower name}";
+      runtimeInputs = [
+        pkgs.playerctl
+        holdKodiScreensaver
+      ];
+      text = ''
+        unset LD_LIBRARY_PATH PYTHONPATH KODI_HOME
+        exec {statuses}< <(playerctl --player=firefox --follow status)
+        playerctl=$!
+        while read -r -u "$statuses" status; do
+          if [ "$status" = Playing ]; then
+            hold-kodi-screensaver true
+          else
+            hold-kodi-screensaver false
+          fi
+        done &
+        watcher=$!
+        trap 'hold-kodi-screensaver false; kill "$watcher" "$playerctl"' EXIT
+        ${lib.getExe' config.programs.firefox.package "firefox-esr"} --kiosk ${lib.escapeShellArg url}
+      '';
+    };
+  favouriteUrls = {
+    Netflix = "https://www.netflix.com/browse";
+    Crunchyroll = "https://www.crunchyroll.com";
   };
 
   favourites = pkgs.writeText "favourites.xml" ''
     <favourites>
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
-        name: command:
-        ''<favourite name="${name}">System.Exec("${lib.getExe (kodiLauncher name command)}")</favourite>''
-      ) favouriteCommands
+        name: url: ''<favourite name="${name}">System.Exec("${lib.getExe (firefoxKiosk name url)}")</favourite>''
+      ) favouriteUrls
     )}
     </favourites>
   '';
@@ -472,11 +515,14 @@ in
         "${config.security.wrapperDir}/moonlight";
     # The add-on runs this in place of its own bootstrap, which prepares the
     # Moonlight it downloads. The add-on reads the game list and box art from
-    # Moonlight's config and cache under this HOME.
+    # Moonlight's config and cache under this HOME. Kodi's idle timer is held
+    # for as long as Moonlight runs.
     home.file.".kodi/userdata/addon_data/plugin.program.moonlight-qt/bootstrap_moonlight-qt.local.sh".text =
       ''
         export HOME="$ADDON_PROFILE_PATH/moonlight-home"
-        exec ${config.security.wrapperDir}/moonlight "$@"
+        ${lib.getExe holdKodiScreensaver} true
+        trap '${lib.getExe holdKodiScreensaver} false' EXIT
+        ${config.security.wrapperDir}/moonlight "$@"
       '';
 
     # peripheral.joystick ships a map for the Xbox Wireless Controller as
