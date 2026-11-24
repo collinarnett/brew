@@ -198,13 +198,12 @@ let
         ${lib.getExe' config.programs.firefox.package "firefox-esr"} --kiosk ${lib.escapeShellArg url}
       '';
     };
-  # Estuary draws favourites as square cards with the name printed beneath,
-  # so each card is the service's mark centred on its brand colour, the
-  # layout of its TV app icon. Kodi's add-on artwork rules ask for a 512px
-  # square with an opaque background, and Kodi draws PNG but not SVG. The
-  # marks come from Wikimedia Commons.
+  # Estuary draws a favourite's thumb over a tile in the skin's own colours,
+  # as it does an add-on's icon, so each card is the service's mark on a
+  # transparent square. Kodi draws PNG but not SVG. The marks come from
+  # Wikimedia Commons.
   favouriteCard =
-    name: service:
+    name: mark:
     pkgs.runCommand "kodi-favourite-${lib.toLower name}.png"
       {
         nativeBuildInputs = with pkgs; [
@@ -213,9 +212,8 @@ let
         ];
       }
       ''
-        rsvg-convert --width 300 --height 300 --keep-aspect-ratio --output mark.png ${service.mark}
-        magick -size 512x512 xc:${lib.escapeShellArg service.background} mark.png \
-          -gravity center -composite $out
+        rsvg-convert --width 360 --height 360 --keep-aspect-ratio --output mark.png ${mark}
+        magick -size 512x512 xc:none mark.png -gravity center -composite $out
       '';
   favouriteServices = {
     Netflix = {
@@ -224,16 +222,20 @@ let
         url = "https://upload.wikimedia.org/wikipedia/commons/1/18/Netflix_2016_N_logo.svg";
         hash = "sha256-ujoCermZ28mP/d7ecoiWtMIJIYRfqtX3meCO1uRQo70=";
       };
-      background = "#000000";
     };
     Crunchyroll = {
       url = "https://www.crunchyroll.com";
-      mark = pkgs.fetchurl {
-        url = "https://upload.wikimedia.org/wikipedia/commons/8/8a/Crunchyroll-Icon-White.svg";
-        hash = "sha256-Cgtwx7TUZet4QizRARllZtx/hc+b/Aw22FZKMxgQAPM=";
-      };
-      # The orange of Crunchyroll's 2024 logo.
-      background = "#ff5e00";
+      # Commons carries the current mark in white only; it is drawn in the
+      # orange of Crunchyroll's 2024 logo.
+      mark = pkgs.runCommand "crunchyroll-mark.svg" { } ''
+        sed 's/fill:#FFFFFF;/fill:#FF5E00;/' ${
+          pkgs.fetchurl {
+            url = "https://upload.wikimedia.org/wikipedia/commons/8/8a/Crunchyroll-Icon-White.svg";
+            hash = "sha256-Cgtwx7TUZet4QizRARllZtx/hc+b/Aw22FZKMxgQAPM=";
+          }
+        } > $out
+        grep -q 'fill:#FF5E00;' $out
+      '';
     };
   };
 
@@ -242,7 +244,7 @@ let
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
         name: service:
-        ''<favourite name="${name}" thumb="${favouriteCard name service}">System.Exec("${lib.getExe (firefoxKiosk name service.url)}")</favourite>''
+        ''<favourite name="${name}" thumb="${favouriteCard name service.mark}">System.Exec("${lib.getExe (firefoxKiosk name service.url)}")</favourite>''
       ) favouriteServices
     )}
     </favourites>
