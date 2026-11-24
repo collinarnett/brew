@@ -68,7 +68,10 @@ let
           #
           # The TV goes into CEC standby when Kodi's screensaver starts, which
           # by default is after 15 idle minutes. Kodi skips the standby while a
-          # video plays, paused included.
+          # video plays, paused included. On Wayland Kodi defaults its
+          # screensaver to None, leaving idle to the compositor, which under
+          # cage never fires; the screensaver is chosen in Kodi's own settings
+          # (Interface > Screensaver) and kept in its profile.
           #
           # These defaults stay changeable in the UI.
           rm $out/share/kodi/system/peripherals.xml
