@@ -198,17 +198,41 @@ let
         ${lib.getExe' config.programs.firefox.package "firefox-esr"} --kiosk ${lib.escapeShellArg url}
       '';
     };
-  favouriteUrls = {
-    Netflix = "https://www.netflix.com/browse";
-    Crunchyroll = "https://www.crunchyroll.com";
+  # Each favourite's card shows the service's logo from Wikimedia Commons.
+  # Kodi draws PNG but not SVG.
+  favouriteLogo =
+    name: svg:
+    pkgs.runCommand "kodi-favourite-${lib.toLower name}.png"
+      {
+        nativeBuildInputs = [ pkgs.librsvg ];
+      }
+      ''
+        rsvg-convert --width 512 --keep-aspect-ratio --output $out ${svg}
+      '';
+  favouriteServices = {
+    Netflix = {
+      url = "https://www.netflix.com/browse";
+      logo = pkgs.fetchurl {
+        url = "https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg";
+        hash = "sha256-DBLVN0JH4W/O1WWiB9AQvznx61XuA5RYHO1nsub6e5I=";
+      };
+    };
+    Crunchyroll = {
+      url = "https://www.crunchyroll.com";
+      logo = pkgs.fetchurl {
+        url = "https://upload.wikimedia.org/wikipedia/commons/8/85/Crunchyroll_2024_stacked.svg";
+        hash = "sha256-HTNedTUG3+n4xasKG/sPkgQBV1Qnmm4+StzGf7KmaA8=";
+      };
+    };
   };
 
   favourites = pkgs.writeText "favourites.xml" ''
     <favourites>
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
-        name: url: ''<favourite name="${name}">System.Exec("${lib.getExe (firefoxKiosk name url)}")</favourite>''
-      ) favouriteUrls
+        name: service:
+        ''<favourite name="${name}" thumb="${favouriteLogo name service.logo}">System.Exec("${lib.getExe (firefoxKiosk name service.url)}")</favourite>''
+      ) favouriteServices
     )}
     </favourites>
   '';
