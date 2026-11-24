@@ -386,38 +386,7 @@ in
   # peripheral.libcec can drive the TV and read its remote.
   services.udev.extraRules = ''
     KERNEL=="cec[0-9]*", TAG+="uaccess", GROUP="video", MODE="0660"
-    SUBSYSTEM=="hidraw", ACTION=="add", ATTRS{idVendor}=="32ac", ATTRS{idProduct}=="0002", TAG+="systemd", ENV{SYSTEMD_WANTS}+="reset-hdmi-expansion-card.service"
   '';
-
-  # After a cold boot the HDMI expansion card passes video but no audio
-  # until it is replugged or the machine resumes from suspend. Restarting
-  # the card's controller has the same effect: it sends the reset command
-  # Framework's card flasher ends with (report E1, jump, 'R'), and the card
-  # drops off USB, renegotiates the DisplayPort link and returns with audio.
-  # The service stays active once it has run, so the card reappearing after
-  # its own reset does not start it again.
-  systemd.services.reset-hdmi-expansion-card = {
-    description = "Restart the HDMI expansion card so it carries audio";
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = lib.getExe (
-        pkgs.writeShellApplication {
-          name = "reset-hdmi-expansion-card";
-          text = ''
-            for hidraw in /sys/class/hidraw/*; do
-              if grep -qx 'HID_ID=0003:000032AC:00000002' "$hidraw/device/uevent"; then
-                printf '\xe1\x01\x52\x00\xcc\xcc\xcc\xcc' > "/dev/$(basename "$hidraw")"
-                exit 0
-              fi
-            done
-            echo "no Framework HDMI Expansion Card (32ac:0002) among the hidraw devices" >&2
-            exit 1
-          '';
-        }
-      );
-    };
-  };
 
   # The bare mainboard has no speakers, but its codec still reports a
   # speaker route of unknown availability, which ties with the connected
