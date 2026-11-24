@@ -198,31 +198,42 @@ let
         ${lib.getExe' config.programs.firefox.package "firefox-esr"} --kiosk ${lib.escapeShellArg url}
       '';
     };
-  # Each favourite's card shows the service's logo from Wikimedia Commons.
-  # Kodi draws PNG but not SVG.
-  favouriteLogo =
-    name: svg:
+  # Estuary draws favourites as square cards with the name printed beneath,
+  # so each card is the service's mark centred on its brand colour, the
+  # layout of its TV app icon. Kodi's add-on artwork rules ask for a 512px
+  # square with an opaque background, and Kodi draws PNG but not SVG. The
+  # marks come from Wikimedia Commons.
+  favouriteCard =
+    name: service:
     pkgs.runCommand "kodi-favourite-${lib.toLower name}.png"
       {
-        nativeBuildInputs = [ pkgs.librsvg ];
+        nativeBuildInputs = with pkgs; [
+          librsvg
+          imagemagick
+        ];
       }
       ''
-        rsvg-convert --width 512 --keep-aspect-ratio --output $out ${svg}
+        rsvg-convert --width 300 --height 300 --keep-aspect-ratio --output mark.png ${service.mark}
+        magick -size 512x512 xc:${lib.escapeShellArg service.background} mark.png \
+          -gravity center -composite $out
       '';
   favouriteServices = {
     Netflix = {
       url = "https://www.netflix.com/browse";
-      logo = pkgs.fetchurl {
-        url = "https://upload.wikimedia.org/wikipedia/commons/0/08/Netflix_2015_logo.svg";
-        hash = "sha256-DBLVN0JH4W/O1WWiB9AQvznx61XuA5RYHO1nsub6e5I=";
+      mark = pkgs.fetchurl {
+        url = "https://upload.wikimedia.org/wikipedia/commons/1/18/Netflix_2016_N_logo.svg";
+        hash = "sha256-ujoCermZ28mP/d7ecoiWtMIJIYRfqtX3meCO1uRQo70=";
       };
+      background = "#000000";
     };
     Crunchyroll = {
       url = "https://www.crunchyroll.com";
-      logo = pkgs.fetchurl {
-        url = "https://upload.wikimedia.org/wikipedia/commons/8/85/Crunchyroll_2024_stacked.svg";
-        hash = "sha256-HTNedTUG3+n4xasKG/sPkgQBV1Qnmm4+StzGf7KmaA8=";
+      mark = pkgs.fetchurl {
+        url = "https://upload.wikimedia.org/wikipedia/commons/8/8a/Crunchyroll-Icon-White.svg";
+        hash = "sha256-Cgtwx7TUZet4QizRARllZtx/hc+b/Aw22FZKMxgQAPM=";
       };
+      # The orange of Crunchyroll's 2024 logo.
+      background = "#ff5e00";
     };
   };
 
@@ -231,7 +242,7 @@ let
     ${lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
         name: service:
-        ''<favourite name="${name}" thumb="${favouriteLogo name service.logo}">System.Exec("${lib.getExe (firefoxKiosk name service.url)}")</favourite>''
+        ''<favourite name="${name}" thumb="${favouriteCard name service}">System.Exec("${lib.getExe (firefoxKiosk name service.url)}")</favourite>''
       ) favouriteServices
     )}
     </favourites>
