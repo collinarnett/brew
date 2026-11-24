@@ -41,18 +41,19 @@ inputs: final: prev: {
   });
 
   # OpenProject is not in nixpkgs yet; the fork branch carries the package and
-  # module. The Community edition only offers single sign-on providers to
-  # Enterprise token holders; the patch offers them unconditionally so users
-  # sign in through kanidm (see modules/homelab/_openproject.nix). The Ruby
-  # environment loads modules/ from its own copy of src, so the patch has to
-  # be applied to src itself.
+  # module. The Community edition offers single sign-on providers and the MCP
+  # server only to Enterprise token holders; the patch removes both checks so
+  # users sign in through kanidm (see modules/homelab/_openproject.nix) and
+  # Claude Code reaches the MCP server (see modules/openproject-mcp.nix). The
+  # Ruby environment loads modules/ from its own copy of src, so the patch has
+  # to be applied to src itself.
   openproject =
     inputs.nixpkgs-openproject.legacyPackages.${prev.stdenv.hostPlatform.system}.openproject.overrideAttrs
       (old: {
         src = final.applyPatches {
           inherit (old) src;
           name = "openproject-${old.version}-source";
-          patches = [ ./patches/openproject-sso-without-token.patch ];
+          patches = [ ./patches/openproject-without-enterprise-token.patch ];
         };
       });
 
