@@ -197,6 +197,8 @@ Files may contain Private Use Area Unicode characters (e.g. Siji icons in waybar
 
 # Writing Style
 
+Wrap markdown files you create at 80 columns. When editing an existing markdown file, keep the wrapping it already uses and reflow it only when asked. Code blocks, tables, headings and URLs stay on one line.
+
 When editing prose, match the existing voice of the document rather than imposing a generic style. Write in a direct, technical, human voice. Avoid these LLM tells:
 
 **Words to avoid:** "delve", "dive into", "it's important to note", "certainly", "crucial", "pivotal", "bolstered", "underscore", "Additionally", "Furthermore", "Moreover", "multifaceted", "ascertain", "without further ado", "Let's unpack"
