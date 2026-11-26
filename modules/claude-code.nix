@@ -149,6 +149,21 @@
             "firefox": "the browser is firefox-esr --new-tab",
         }
         UV_FORBIDDEN = {"run", "build", "venv", "pip", "sync", "tool"}
+        SCANNERS = {
+            "find", "fd", "ls", "tree", "du", "ncdu",
+            "grep", "egrep", "fgrep", "rg", "ag", "ack",
+        }
+        STORE_ROOTS = {"/nix", "/nix/", "/nix/store", "/nix/store/"}
+        # A wildcard in the store entry name expands against every store
+        # path. A bracket starts a regex, as in grep -o patterns that
+        # extract store paths from text.
+        STORE_GLOB = re.compile(r"/nix/store/[^/\[\s]*[*?]")
+        STORE_ADVICE = (
+            "ask Nix for the path: nix eval --raw --read-only "
+            "<installable>.outPath for an output, nix flake archive "
+            "--json --dry-run for flake inputs, nix path-info -r or "
+            "nix derivation show (without -r) for dependencies"
+        )
 
 
         def tokens(command):
@@ -209,6 +224,10 @@
                 yield "emacsclient: open files with the emacs binary"
             if program == "firefox-esr" and "--new-tab" not in args:
                 yield "firefox-esr: open URLs with --new-tab"
+            if program in SCANNERS and STORE_ROOTS & set(args):
+                yield f"{program} over /nix/store: {STORE_ADVICE}"
+            if any(STORE_GLOB.search(arg) for arg in args):
+                yield f"wildcard over /nix/store: {STORE_ADVICE}"
 
 
         def commit_messages(args):
