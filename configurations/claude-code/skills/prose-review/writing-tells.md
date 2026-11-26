@@ -3,7 +3,7 @@
 Prose of every kind (documentation, slides, comments, commit messages,
 changelogs and chat replies) leaves out the habits listed here. They are
 the recognizable marks of text written by language models, Claude's in
-particular (a habit typical of Claude is called a *claudism*). Each comes
+particular (a habit typical of Claude is called a *claudism*). Most come
 from a public catalog, a study, or a count of the habits in Claude-written
 text. The sources are at the end. This file is the checklist a draft is
 read against.
@@ -11,7 +11,8 @@ read against.
 One instance of a pattern is rarely the problem. Readers notice density: a
 contrast frame in every paragraph, three dashes in a sentence, the same
 opener on every reply. A pattern marked *(crowd)* comes from crowdsourced
-lists and forum threads rather than a study or a primary catalog.
+lists and forum threads rather than a study or a primary catalog. A
+pattern marked *(review)* was flagged by a reader in review of a draft.
 
 ## Habits counted in Claude-written text
 
@@ -191,6 +192,32 @@ important point"); "is correct, and it can be made precise"; raising the
 stakes ("because they shape everything that follows"); "The trap is …";
 boilerplate that would fit any project unchanged; balanced prose that
 takes no position. [WP] [CL] [LTC] [ARIZE] [KAS]
+
+## Reader and audience
+
+- Sections nobody asked for: next steps, recommendations, a roadmap or
+  open questions appended to an answer or a report. *(review)*
+- Text that assumes the reader saw the conversation that produced it:
+  "as discussed", a change cited only by number ("stacked on #42"), a
+  reference to an earlier draft. Give the reader the fact itself.
+  *(review)*
+- A register that does not fit the reader: chatty phrasing in a formal
+  presentation, implementation detail in a summary for managers, terms a
+  newcomer cannot know in an introduction. *(review)*
+- An inanimate subject doing a person's work: "The page walks a new user
+  through setup", "The script takes your build to production". Give the
+  action to the person who performs it, or use a verb a page can do:
+  "This page shows how to set up …". *(review)*
+
+## Cohesion
+
+- Sentences that do not follow from the one before. Each sentence picks
+  up something the previous one introduced. A paragraph that reads as a
+  list of unrelated facts needs its sentences linked or reordered.
+  *(review)*
+- Pronouns with more than one possible antecedent. After "Admins approve
+  requests from contractors", the next sentence's "They" could mean
+  either group. Repeat the noun. *(review)*
 
 ## Code comments and documentation
 
