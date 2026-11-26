@@ -32,6 +32,17 @@ Do not auto-wire new packages into `flake.checks`. Adding a derivation to `pkgs/
 
 Common tools like `python3`, `jq`, etc. are not in `$PATH` by default on NixOS. Use `nix shell nixpkgs#<pkg> -c <cmd>` or `nix run nixpkgs#<pkg>` to access them ad hoc. Prefer the new Nix CLI (`nix build`, `nix shell`, `nix run`, `nix develop`, `nix eval`) over legacy commands (`nix-build`, `nix-shell`, `nix-env`).
 
+Find store paths by asking Nix, never by listing, globbing, or grepping `/nix/store`. A search of the store is slow, returns whichever of several versions happens to match, and turns up paths that have nothing to do with the flake in question. Nix knows the exact path:
+
+- `nix eval --raw --read-only <installable>.outPath` for a package output. `--read-only` skips writing `.drv` files and cut evaluating a full NixOS system from 17.5s to 12.5s. Use `nix build --no-link --print-out-paths` only when the path must also exist on disk.
+- `nix flake archive --json --dry-run` for the source of each flake input. `--dry-run` reports the paths without copying anything.
+- `nix path-info -r <path>` for a closure, adding `-S` only when sizes are needed (0.4s against 1.1s on a system closure).
+- `nix derivation show <path>` for build inputs, without `-r` unless the whole tree is needed (25ms against 6s and 124 MB of output on a system closure).
+- `nix why-depends <from> <to>` for a dependency chain, adding `--precise` only to see the referencing files.
+- The NixOS MCP server for package and option lookups.
+
+Searching inside a single path that Nix returned is fine.
+
 Firefox is installed as `firefox-esr`; there is no `firefox` command. Open files or URLs in the running browser with `firefox-esr --new-tab <path-or-url>`.
 
 # Software Engineering Design Principles
