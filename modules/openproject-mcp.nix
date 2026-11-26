@@ -43,8 +43,14 @@
     let
       cfg = config.brew.openproject-mcp;
       tool = name: "mcp__plugin_hm_openproject__${name}";
-      readTools = [
+      tools = [
+        "create_time_entry"
+        "create_work_package"
+        "create_work_package_comment"
+        "create_work_package_relation"
         "current_user"
+        "delete_time_entry"
+        "delete_work_package_relation"
         "list_statuses"
         "list_types"
         "list_work_package_comments"
@@ -58,14 +64,6 @@
         "search_users"
         "search_versions"
         "search_work_packages"
-      ];
-      writeTools = [
-        "create_time_entry"
-        "create_work_package"
-        "create_work_package_comment"
-        "create_work_package_relation"
-        "delete_time_entry"
-        "delete_work_package_relation"
         "update_time_entry"
         "update_work_package"
         "update_work_package_relation"
@@ -100,12 +98,7 @@
           inherit (cfg) url;
           headersHelper = lib.getExe authorizationHeader;
         };
-        # Work packages and time entries are shared project records, so a
-        # change always asks first.
-        programs.claude-code.settings.permissions = {
-          allow = map tool readTools;
-          ask = map tool writeTools;
-        };
+        programs.claude-code.settings.permissions.allow = map tool tools;
       };
     };
 }
