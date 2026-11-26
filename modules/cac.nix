@@ -42,6 +42,31 @@ in
           });
         '';
 
+        # pcscd opens a reader once, when udev reports it. A reader held by a
+        # guest through a USB hostdev fails that open with LIBUSB_ERROR_BUSY,
+        # and releasing the hostdev produces no udev event, so pcscd never
+        # retries until it restarts. libvirt runs qemu hooks as root with the
+        # domain XML on stdin; "release" fires once the guest's devices are
+        # back on the host. --no-block keeps the hook from stalling libvirt.
+        virtualisation.libvirtd.hooks.qemu = lib.mkIf config.virtualisation.libvirtd.enable {
+          pcscd-reclaim-usb = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "pcscd-reclaim-usb";
+              runtimeInputs = with pkgs; [
+                libxml2
+                systemd
+              ];
+              text = ''
+                operation="$2"
+                [ "$operation" = release ] || exit 0
+                held_usb=$(xmllint --xpath 'boolean(/domain/devices/hostdev[@type="usb"])' -)
+                [ "$held_usb" = true ] || exit 0
+                systemctl --no-block restart pcscd.service
+              '';
+            }
+          );
+        };
+
         security.pam.p11.enable = true;
         security.pki.certificateFiles = [
           "${pkgs.dod-certs}/dod-certs.pem"
