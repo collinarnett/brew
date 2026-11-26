@@ -120,6 +120,147 @@
           fi
         '';
       };
+
+      # Rejects Bash commands that CLAUDE.md forbids, and commit messages
+      # that use its banned words. The words are read from CLAUDE.md, the
+      # first argument, so the list exists in one place.
+      checkBashCommand = pkgs.writers.writePython3Bin "claude-check-bash-command" { } ''
+        import json
+        import pathlib
+        import re
+        import shlex
+        import sys
+
+        SEPARATORS = {";", "&&", "||", "|", "|&", "&", "(", ")", "\n"}
+        PREFIXES = {"sudo", "exec", "time", "nice", "command", "env"}
+        SHELLS = {"bash", "sh", "zsh"}
+        FORBIDDEN = {
+            "uvx": "uvx bypasses the Nix dev shell; use its tools",
+            "pip": "pip bypasses Nix; use the dev shell or nix shell",
+            "pip3": "pip bypasses Nix; use the dev shell or nix shell",
+            "npx": "npx bypasses Nix; use nix run or the dev shell",
+            "nix-build": "use the new Nix CLI: nix build",
+            "nix-shell": "use the new Nix CLI: nix shell or nix develop",
+            "nix-env": "use the new Nix CLI: nix profile or nix shell",
+            "chromium": "the browser is firefox-esr --new-tab",
+            "chromium-browser": "the browser is firefox-esr --new-tab",
+            "google-chrome": "the browser is firefox-esr --new-tab",
+            "google-chrome-stable": "the browser is firefox-esr --new-tab",
+            "firefox": "the browser is firefox-esr --new-tab",
+        }
+        UV_FORBIDDEN = {"run", "build", "venv", "pip", "sync", "tool"}
+
+
+        def tokens(command):
+            lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()<>\n")
+            lexer.whitespace = " \t\r"
+            lexer.whitespace_split = True
+            words = list(lexer)
+            # Drop heredoc bodies, which are data rather than commands.
+            kept, i = [], 0
+            while i < len(words):
+                if words[i] in ("<<", "<<-") and i + 1 < len(words):
+                    delimiter = words[i + 1]
+                    i += 2
+                    while i < len(words) and words[i] != "\n":
+                        kept.append(words[i])
+                        i += 1
+                    while i < len(words):
+                        if words[i] == "\n" and words[i + 1:i + 2] == [delimiter]:
+                            i += 2
+                            break
+                        i += 1
+                    continue
+                kept.append(words[i])
+                i += 1
+            return kept
+
+
+        def commands(command):
+            """Yield (program, arguments) for every simple command."""
+            current = []
+            for word in tokens(command) + [";"]:
+                if word in SEPARATORS:
+                    while current and (current[0] in PREFIXES or "=" in current[0]):
+                        current = current[1:]
+                    if current:
+                        program = current[0].rsplit("/", 1)[-1]
+                        args = current[1:]
+                        yield program, args
+                        if program in SHELLS and "-c" in args:
+                            index = args.index("-c") + 1
+                            if index < len(args):
+                                yield from commands(args[index])
+                        for flag in ("-c", "--command"):
+                            if program == "nix" and flag in args:
+                                rest = args[args.index(flag) + 1:]
+                                yield from commands(shlex.join(rest))
+                    current = []
+                else:
+                    current.append(word)
+
+
+        def command_problems(program, args):
+            if program in FORBIDDEN:
+                yield f"{program}: {FORBIDDEN[program]}"
+            if program == "uv" and args and args[0] in UV_FORBIDDEN:
+                yield f"uv {args[0]}: run Python through the dev shell instead"
+            if program == "emacsclient" and not {"-e", "--eval"} & set(args):
+                yield "emacsclient: open files with the emacs binary"
+            if program == "firefox-esr" and "--new-tab" not in args:
+                yield "firefox-esr: open URLs with --new-tab"
+
+
+        def commit_messages(args):
+            for i, arg in enumerate(args):
+                if arg in ("-m", "--message") and i + 1 < len(args):
+                    yield args[i + 1]
+                elif arg.startswith("--message="):
+                    yield arg.split("=", 1)[1]
+                elif arg.startswith("-m") and len(arg) > 2:
+                    yield arg[2:]
+                elif arg in ("-F", "--file") and i + 1 < len(args):
+                    path = pathlib.Path(args[i + 1])
+                    if path.is_file():
+                        yield path.read_text(errors="replace")
+
+
+        def message_problems(message, banned_words):
+            if re.search(r"\b(claude|anthropic)\b", message, re.IGNORECASE):
+                yield "commit message mentions Claude or Anthropic"
+            if "—" in message:
+                yield "commit message uses an em dash"
+            for word in banned_words:
+                if re.search(rf"\b{re.escape(word)}\b", message, re.IGNORECASE):
+                    yield f"commit message uses the banned word {word!r}"
+
+
+        def main():
+            line = next(
+                text
+                for text in pathlib.Path(sys.argv[1]).read_text().splitlines()
+                if text.startswith("**Words to avoid:**")
+            )
+            banned_words = re.findall(r'"([^"]+)"', line)
+            command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+            try:
+                parsed = list(commands(command))
+            except ValueError:
+                return 0
+            problems = []
+            for program, args in parsed:
+                problems.extend(command_problems(program, args))
+                if program == "git" and "commit" in args:
+                    for message in commit_messages(args):
+                        problems.extend(message_problems(message, banned_words))
+            if problems:
+                print("Blocked by CLAUDE.md:", *problems, sep="\n  ", file=sys.stderr)
+                return 2
+            return 0
+
+
+        sys.exit(main())
+      '';
     in
     {
       options.brew.claude-code = {
@@ -172,6 +313,17 @@
             alwaysThinkingEnabled = true;
             enableArtifact = false;
             hooks = {
+              PreToolUse = [
+                {
+                  matcher = "Bash";
+                  hooks = [
+                    {
+                      type = "command";
+                      command = "${lib.getExe checkBashCommand} ${../configurations/claude-code/CLAUDE.md}";
+                    }
+                  ];
+                }
+              ];
               PostToolUse = [
                 {
                   matcher = "Edit|MultiEdit|Write";
