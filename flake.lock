@@ -1109,11 +1109,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1794068754,
-        "narHash": "sha256-1dLSGXSAFxOSwYXI3ajgoQKPoOhDGVtZ/JG8fnTNaqw=",
+        "lastModified": 1795796769,
+        "narHash": "sha256-LISXSIKpjEsfngqfW+WZ1/nDg8IS5D9x7HrDUBn9kTI=",
         "ref": "refs/heads/master",
-        "rev": "ac0305933dbdeb9e1acdc3b714056ace2b56a3d2",
-        "revCount": 33,
+        "rev": "89c6eadef1b5c67e7344155139ef8772fd22be9b",
+        "revCount": 34,
         "type": "git",
         "url": "file:///home/collin/newt"
       },
