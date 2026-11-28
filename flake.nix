@@ -128,6 +128,13 @@
               roles.default.machines.vampire.settings.extraPeers = [
                 "tcp://192.168.122.1:6443"
               ];
+              # ghoul roams, and away from the LAN there is no multicast to
+              # find azathoth by. This is azathoth's listener as the router
+              # forwards it; without the peer, everything between the two
+              # relays through a public node.
+              roles.default.machines.ghoul.settings.extraPeers = [
+                "tcp://ygg.trexd.dev:6443"
+              ];
               roles.default.settings = {
                 extraPeers = [
                   "tls://mo.us.ygg.triplebit.org:993"
