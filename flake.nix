@@ -133,7 +133,7 @@
               # forwards it; without the peer, everything between the two
               # relays through a public node.
               roles.default.machines.ghoul.settings.extraPeers = [
-                "tcp://ygg.trexd.dev:6443"
+                "tls://ygg.trexd.dev:6446"
               ];
               roles.default.settings = {
                 extraPeers = [
