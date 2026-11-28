@@ -10,6 +10,11 @@ let
           default = true;
           description = "Whether to enable dpms timeout (turn off displays after lock)";
         };
+        enableSuspend = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether to suspend the machine after ten idle minutes";
+        };
       };
     };
 in
@@ -26,7 +31,7 @@ in
           {
             brew.swayidle = {
               enable = true;
-              inherit (cfg) enableDpms;
+              inherit (cfg) enableDpms enableSuspend;
             };
           }
         ];
@@ -70,12 +75,10 @@ in
             }
           ]
           ++ dpmsTimeout
-          ++ [
-            {
-              timeout = 600;
-              command = "${pkgs.systemd}/bin/systemctl suspend";
-            }
-          ];
+          ++ lib.optional cfg.enableSuspend {
+            timeout = 600;
+            command = "${pkgs.systemd}/bin/systemctl suspend";
+          };
         };
       };
     };

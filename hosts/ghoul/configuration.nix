@@ -40,7 +40,9 @@ in
     printing.enable = true;
     radicle.enable = true;
 
-    swayidle.enableDpms = false;
+    # ghoul is deployed to and reached over the mesh while unattended, so
+    # idling locks it and turns the panels off but leaves it running.
+    swayidle.enableSuspend = false;
 
     chromium.enable = true;
 
@@ -327,6 +329,10 @@ in
     networkmanager = {
       enable = true;
       wifi.scanRandMacAddress = false;
+      # Power save parks the radio between beacons, which adds 100 to
+      # 300 ms to packets arriving while it is idle. Interactive sessions
+      # to azathoth run over this link.
+      wifi.powersave = false;
     };
   };
 
@@ -352,6 +358,10 @@ in
       CPU_SCALING_MAX_FREQ_ON_AC = 3500000;
       CPU_SCALING_MIN_FREQ_ON_BAT = 800000;
       CPU_SCALING_MAX_FREQ_ON_BAT = 2300000;
+
+      # TLP sets Wi-Fi power save itself on each power-source change.
+      WIFI_PWR_ON_AC = "off";
+      WIFI_PWR_ON_BAT = "off";
 
       SOUND_POWER_SAVE_ON_AC = 0;
       SOUND_POWER_SAVE_ON_BAT = 1;
