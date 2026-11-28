@@ -60,6 +60,7 @@
         signal = "signal";
         walmart = "walmart";
         grocy = "grocy";
+        home-assistant = "home-assistant";
       };
       # nginx variable names allow no hyphen.
       challengeVariable = path: "claude_connector_challenge_${lib.replaceStrings [ "-" ] [ "_" ] path}";
@@ -82,7 +83,7 @@
     in
     {
       options.brew.claude-connectors = {
-        enable = lib.mkEnableOption "the homelab MCP servers (Proton mail and calendar, Monica, Signal, Walmart, Grocy) as claude.ai custom connectors";
+        enable = lib.mkEnableOption "the homelab MCP servers (Proton mail and calendar, Monica, Signal, Walmart, Grocy, Home Assistant) as claude.ai custom connectors";
         publicInterface = lib.mkOption {
           type = lib.types.str;
           example = "eno2";

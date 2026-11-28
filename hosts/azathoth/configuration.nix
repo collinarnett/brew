@@ -266,6 +266,7 @@
   brew.toenail.enable = true;
 
   brew.grocy-mcp.enable = true;
+  brew.home-assistant-mcp.enable = true;
   brew.monica-mcp.enable = true;
   brew.openproject-mcp.enable = true;
 
