@@ -1,6 +1,8 @@
 /* Dracula theme for Homepage — https://github.com/dracula/homepage-app
-   Requires `color: gray` in settings so these overrides land on `.theme-gray`. */
-.theme-gray {
+   Requires `color: gray` in settings so these overrides land on `.theme-gray`.
+   Homepage loads its own `.theme-gray` rule after this file, so the selector
+   needs `:root` to outrank it; the class sits on the html element. */
+:root.theme-gray {
   /* DRACULA COLORS */
   --dracula-background: #282a36;
   --dracula-background-dark: #15161d;
