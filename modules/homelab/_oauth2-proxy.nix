@@ -60,6 +60,9 @@ in
           "search.${cfg.domain}" = { };
           "grocy.${cfg.domain}" = { };
           "torrents.${cfg.domain}" = { };
+        }
+        // lib.optionalAttrs cfg.zigbee.enable {
+          "zigbee.${cfg.domain}" = { };
         };
       };
     };

@@ -13,6 +13,13 @@ let
     attrValues
     ;
   cfg = config.brew.homelab;
+  vars = config.clan.core.vars.generators;
+
+  # Jinja expression Home Assistant evaluates to the total over every
+  # sensor of one device class. Sensors that are unavailable count as 0.
+  sumOfSensors =
+    deviceClass:
+    "states.sensor | selectattr('attributes.device_class', 'defined') | selectattr('attributes.device_class', 'eq', '${deviceClass}') | map(attribute='state') | map('float', 0) | sum";
 
   mediaGroup =
     optional cfg.jellyfin.enable {
@@ -63,6 +70,42 @@ let
         icon = "sparky-fitness.png";
         description = "Nutrition and fitness tracker";
         siteMonitor = "http://127.0.0.1:${toString config.services.sparkyfitness.port}";
+      };
+    };
+
+  automationGroup =
+    optional cfg.home-assistant.enable {
+      "Home Assistant" = {
+        href = "https://home-assistant.${cfg.domain}";
+        icon = "home-assistant.png";
+        description = "Home automation";
+        siteMonitor = "http://127.0.0.1:8123";
+        # Both figures add up every sensor of the matching device class,
+        # so a newly paired metering plug is counted without being named
+        # here.
+        widget = {
+          type = "homeassistant";
+          url = "http://127.0.0.1:8123";
+          key = "{{HOMEPAGE_VAR_HOME_ASSISTANT_TOKEN}}";
+          custom = [
+            {
+              label = "Power";
+              template = "{{ ${sumOfSensors "power"} | round(0) | int }} W";
+            }
+            {
+              label = "Energy";
+              template = "{{ ${sumOfSensors "energy"} | round(1) }} kWh";
+            }
+          ];
+        };
+      };
+    }
+    ++ optional cfg.zigbee.enable {
+      Zigbee2MQTT = {
+        href = "https://zigbee.${cfg.domain}";
+        icon = "zigbee2mqtt.png";
+        description = "Zigbee devices and pairing";
+        siteMonitor = "http://${config.services.zigbee2mqtt.settings.frontend.host}:${toString config.services.zigbee2mqtt.settings.frontend.port}";
       };
     };
 
@@ -168,13 +211,31 @@ in
         { Media = mediaGroup; }
         { Home = homeGroup; }
         { Tools = toolsGroup; }
+        { Automation = automationGroup; }
         { Security = securityGroup; }
         { System = systemGroup; }
       ];
 
       customCSS = builtins.readFile ./homepage-dracula.css;
 
-      environmentFiles = optional cfg.crowdsec.enable "/run/homepage-crowdsec.env";
+      environmentFiles =
+        optional cfg.crowdsec.enable "/run/homepage-crowdsec.env"
+        ++ optional cfg.home-assistant.enable vars.homepage_home_assistant.files.environment.path;
+    };
+
+    # Home Assistant only issues API tokens from a signed-in user's
+    # profile page, so this one is pasted in. It carries that user's full
+    # rights.
+    clan.core.vars.generators.homepage_home_assistant = mkIf cfg.home-assistant.enable {
+      files.environment = { };
+      prompts.token = {
+        description = "Long-lived access token from the Security tab of a Home Assistant user profile, for the homepage tile";
+        type = "hidden";
+      };
+      runtimeInputs = [ pkgs.coreutils ];
+      script = ''
+        printf 'HOMEPAGE_VAR_HOME_ASSISTANT_TOKEN=%s\n' "$(cat "$prompts"/token)" > "$out"/environment
+      '';
     };
 
     # Homepage reads secrets only through {{HOMEPAGE_VAR_*}} environment

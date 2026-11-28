@@ -83,6 +83,17 @@
       monica.enable = true;
       openproject.enable = true;
       grocy.enable = true;
+      home-assistant.enable = true;
+      zigbee = {
+        enable = true;
+        coordinatorInterface = "eno1";
+        deviceNames = {
+          "0x4ce175b6bb310000" = "Server Rack and Monitor";
+          "0x4ce175b71ff80000" = "Router and ONT";
+          "0x4ce175b6b6730000" = "Bedroom Desk";
+          "0x4ce175b6bb510000" = "Bedroom Media Center";
+        };
+      };
       sparkyfitness.enable = true;
       homepage.enable = true;
       rqbit.enable = true;
@@ -203,7 +214,9 @@
   # before eno2 has a DHCP lease. oauth2-proxy resolves its OIDC issuer at
   # startup and exhausts its restart limit in that window, taking every
   # forward-auth vhost down until it is restarted by hand. anyInterface keeps
-  # the unplugged eno1 and wifi from stalling boot.
+  # the unconnected wifi from stalling boot. eno1, the Zigbee coordinator's
+  # link, is marked not required for online, so its static address does not
+  # satisfy the wait on eno2's behalf.
   systemd.network.wait-online = {
     enable = lib.mkForce true;
     anyInterface = true;

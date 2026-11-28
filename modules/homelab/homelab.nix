@@ -21,6 +21,7 @@
         inputs.sparkyfitness.nixosModules.sparkyfitness
         ./_crowdsec.nix
         ./_grocy.nix
+        ./_home-assistant.nix
         ./_homepage.nix
         ./_jellyfin.nix
         ./_kanidm.nix
@@ -33,6 +34,7 @@
         ./_rqbit.nix
         ./_searx.nix
         ./_sparkyfitness.nix
+        ./_zigbee.nix
       ];
 
       options.brew.homelab = {
@@ -58,6 +60,43 @@
           type = types.submodule {
             options = {
               enable = mkEnableOption "grocy";
+            };
+          };
+        };
+        home-assistant = mkOption {
+          default = { };
+          type = types.submodule {
+            options = {
+              enable = mkEnableOption "home-assistant";
+            };
+          };
+        };
+        zigbee = mkOption {
+          default = { };
+          type = types.submodule {
+            options = {
+              enable = mkEnableOption "zigbee2mqtt and its mqtt broker";
+              coordinatorInterface = mkOption {
+                type = types.str;
+                example = "eno1";
+                description = ''
+                  Ethernet interface cabled directly to the Zigbee
+                  coordinator. It becomes a private point-to-point
+                  link and stops being a DHCP client.
+                '';
+              };
+              deviceNames = mkOption {
+                type = types.attrsOf types.str;
+                default = { };
+                example = {
+                  "0x00124b0000000001" = "Hallway Lamp";
+                };
+                description = ''
+                  Names for paired devices, keyed by the IEEE address
+                  Zigbee2MQTT shows for each one. A device without an
+                  entry keeps whatever name the frontend gave it.
+                '';
+              };
             };
           };
         };

@@ -176,6 +176,22 @@
         group = "postgres";
         mode = "0700";
       }
+      # Home Assistant's users, registries, automations and dashboards
+      # exist nowhere else.
+      {
+        directory = config.services.home-assistant.configDir;
+        user = "hass";
+        group = "hass";
+        mode = "0700";
+      }
+      # Zigbee2MQTT's table of paired devices and its coordinator backup.
+      # Without them every device has to be paired again.
+      {
+        directory = config.services.zigbee2mqtt.dataDir;
+        user = "zigbee2mqtt";
+        group = "zigbee2mqtt";
+        mode = "0700";
+      }
       {
         directory = "/media";
         group = "multimedia";

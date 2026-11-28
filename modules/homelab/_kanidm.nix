@@ -87,6 +87,7 @@ in
           jellyfin_users = { };
           sparkyfitness_admins = { };
           openproject_admins = { };
+          home_assistant_admins = { };
         };
 
         persons.trexd = {
@@ -99,6 +100,7 @@ in
             "jellyfin_users"
             "sparkyfitness_admins"
             "openproject_admins"
+            "home_assistant_admins"
           ];
         };
 
@@ -184,6 +186,24 @@ in
             joinType = "ssv";
             valuesByGroup.openproject_admins = [ "true" ];
           };
+        };
+
+        systems.oauth2.home-assistant = mkIf cfg.home-assistant.enable {
+          displayName = "Home Assistant";
+          originUrl = "https://home-assistant.${cfg.domain}/auth/oidc/callback";
+          originLanding = "https://home-assistant.${cfg.domain}/auth/oidc/welcome";
+          # auth_oidc holds no client secret; kanidm enforces PKCE on
+          # public clients.
+          public = true;
+          preferShortUsername = true;
+          # The groups scope carries the SPN auth_oidc's admin role
+          # matches against.
+          scopeMaps.homelab_users = [
+            "openid"
+            "profile"
+            "email"
+            "groups"
+          ];
         };
 
         systems.oauth2.forward-auth = {

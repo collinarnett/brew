@@ -26,6 +26,7 @@ in
   proton-cal = prev.callPackage ./proton-cal.nix { };
   bypass-paywalls-clean = prev.callPackage ./bypass-paywalls-clean.nix { };
   dod-certs = prev.callPackage ./dod-certs.nix { };
+  home-assistant-dracula-theme = prev.callPackage ./home-assistant-dracula-theme.nix { };
   cackey = prev.callPackage ./cackey.nix { };
   clan-commands-json = prev.callPackage ./clan-commands-json.nix { };
   clan-mcp-wrapped =
