@@ -51,6 +51,12 @@ in
     {
       imports = [ swayidleOptions ];
       config = lib.mkIf cfg.enable {
+        # swaylock runs as a child of swayidle. With the default kill mode,
+        # restarting swayidle during a deploy kills the locker of a locked
+        # session, and sway then holds the lock with nothing to unlock it:
+        # a solid red screen.
+        systemd.user.services.swayidle.Service.KillMode = "process";
+
         services.swayidle = {
           enable = true;
           events = {
