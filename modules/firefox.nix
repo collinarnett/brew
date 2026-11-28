@@ -1,16 +1,20 @@
 { ... }:
 let
-  # Both halves of this module install Firefox, and the home-manager profile
-  # precedes the system one in PATH. They have to be the same derivation or the
-  # browser that actually launches is the one without a CDM.
   withWidevine =
     pkgs:
-    pkgs.firefox-esr.overrideAttrs (old: {
-      buildCommand = old.buildCommand + ''
-        wrapProgram $out/bin/firefox-esr \
-          --set MOZ_GMP_PATH ${pkgs.widevine-firefox}/gmp-widevinecdm/system-installed
+    (pkgs.firefox-esr.override {
+      # AutoConfig scripts run in a sandbox without ChromeUtils unless this
+      # is off, and the new tab page below is only reachable through it.
+      extraAutoConfig = ''
+        pref("general.config.sandbox_enabled", false);
       '';
-    });
+    }).overrideAttrs
+      (old: {
+        buildCommand = old.buildCommand + ''
+          wrapProgram $out/bin/firefox-esr \
+            --set MOZ_GMP_PATH ${pkgs.widevine-firefox}/gmp-widevinecdm/system-installed
+        '';
+      });
 in
 {
   flake.modules.nixos.firefox =
@@ -36,6 +40,17 @@ in
         # only processes started after the next login, leaving the browser from
         # the current session without a CDM.
         programs.firefox.package = withWidevine pkgs;
+
+        # Firefox has neither a preference nor a policy for the new tab
+        # page; assigning AboutNewTab.newTabURL from AutoConfig is the
+        # one way to set it.
+        programs.firefox.autoConfig = ''
+          try {
+            ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs").AboutNewTab.newTabURL = "https://home.trexd.dev";
+          } catch (e) {
+            Components.utils.reportError(e);
+          }
+        '';
 
         # Locked rather than default: a user.js in the profile outranks a default
         # pref, and these decide whether DRM and extension updates work at all.
@@ -92,7 +107,7 @@ in
     {
       config,
       lib,
-      pkgs,
+      osConfig,
       ...
     }:
     let
@@ -101,7 +116,10 @@ in
     {
       options.brew.firefox.enable = lib.mkEnableOption "firefox";
       config = lib.mkIf cfg.enable {
-        home.packages = [ (withWidevine pkgs) ];
+        # The home-manager profile precedes the system one in PATH, so this
+        # is the browser that launches. It has to be the system's final
+        # package, which is the one carrying the CDM path and AutoConfig.
+        home.packages = [ osConfig.programs.firefox.finalPackage ];
       };
     };
 }
