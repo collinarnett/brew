@@ -145,6 +145,26 @@
               ];
             };
 
+            # Home Assistant's registries, automations and dashboards, and
+            # Zigbee2MQTT's table of paired devices.
+            backups.home-automation =
+              lib.mkIf (config.services.home-assistant.enable || config.services.zigbee2mqtt.enable)
+                {
+                  inherit initialize repository passwordFile;
+                  timerConfig = schedule "*-*-* 01:45:00";
+                  pruneOpts = [
+                    "--keep-daily 7"
+                    "--keep-weekly 4"
+                    "--keep-monthly 12"
+                  ];
+                  paths =
+                    lib.optional config.services.home-assistant.enable "/persist/save${config.services.home-assistant.configDir}"
+                    ++ lib.optional config.services.zigbee2mqtt.enable "/persist/save${config.services.zigbee2mqtt.dataDir}";
+                  # The recorder database is sensor history, and a copy
+                  # taken while SQLite is writing it may not open.
+                  exclude = [ "home-assistant_v2.db*" ];
+                };
+
             # Backup for 'Videos' directory - Monthly
             backups.videos = {
               inherit initialize repository passwordFile;
@@ -170,6 +190,9 @@
                 "restic-backups-videos"
               ]
               ++ lib.optional config.services.monica.enable "restic-backups-monica"
+              ++ lib.optional (
+                config.services.home-assistant.enable || config.services.zigbee2mqtt.enable
+              ) "restic-backups-home-automation"
             )
             (_: {
               environment = {
