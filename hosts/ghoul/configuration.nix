@@ -40,9 +40,7 @@ in
     printing.enable = true;
     radicle.enable = true;
 
-    # ghoul is deployed to and reached over the mesh while unattended, so
-    # idling locks it and turns the panels off but leaves it running.
-    swayidle.enableSuspend = false;
+    swayidle.enableDpms = false;
 
     chromium.enable = true;
 
