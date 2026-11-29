@@ -9,7 +9,6 @@
     }:
     let
       cfg = config.brew.nutrition-mcp;
-      tomlFormat = pkgs.formats.toml { };
     in
     {
       options.brew.nutrition-mcp = {
@@ -24,10 +23,10 @@
         };
       };
       config = lib.mkIf cfg.enable {
-        xdg.configFile."nutrition-mcp/config.toml".source =
-          tomlFormat.generate "nutrition-mcp-config.toml"
+        xdg.configFile."nutrition-mcp/config.dhall".source =
+          pkgs.writeDhall "nutrition-mcp-config.dhall" ../pkgs/nutrition-mcp/Config.dhall
             {
-              openfoodfacts."user-agent" = cfg.userAgent;
+              userAgent = cfg.userAgent;
             };
         programs.mcp.servers.nutrition.command = lib.getExe pkgs.nutrition-mcp;
       };

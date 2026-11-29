@@ -16,7 +16,7 @@ import OpenFoodFacts qualified
 data Transport = Stdio | Http Int
 
 usage :: String
-usage = "Usage: nutrition-mcp [--http <port>] [config.toml]"
+usage = "Usage: nutrition-mcp [--http <port>] [config.dhall]"
 
 parseArgs :: [String] -> IO (Transport, Maybe FilePath)
 parseArgs [] = pure (Stdio, Nothing)

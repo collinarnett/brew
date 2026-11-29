@@ -4,6 +4,8 @@ version:         0.1.0
 synopsis:        MCP server exposing nutrition lookup by barcode
 license:         MIT
 build-type:      Simple
+extra-source-files: Config.dhall
+                    example.dhall
 
 common opts
   default-language: GHC2021
@@ -19,12 +21,12 @@ library
   build-depends:    base >= 4.17 && < 5
                   , aeson
                   , bytestring
+                  , dhall
                   , directory
                   , filepath
                   , mcp-server
                   , openfoodfacts
                   , text
-                  , toml-parser
 
 executable nutrition-mcp
   import:           opts
@@ -35,3 +37,16 @@ executable nutrition-mcp
                   , nutrition-mcp
                   , openfoodfacts
                   , mcp-server
+
+test-suite spec
+  import:           opts
+  type:             exitcode-stdio-1.0
+  main-is:          Spec.hs
+  hs-source-dirs:   test
+  build-depends:    base >= 4.17 && < 5
+                  , filepath
+                  , nutrition-mcp
+                  , openfoodfacts
+                  , tasty
+                  , tasty-hunit
+                  , temporary
