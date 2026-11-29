@@ -32,6 +32,10 @@ in
       # DNS-01 through the acme defaults; HTTP-01 cannot reach this host.
       acmeRoot = null;
       forceSSL = true;
+      # The books name resolves only to the yggdrasil address. The lan name
+      # has an A record for this host's home-network address, for e-readers
+      # that cannot join the mesh.
+      serverAliases = [ "books.lan.${cfg.domain}" ];
       locations."/" = {
         proxyPass = "http://${config.services.kavita.settings.IpAddresses}:${toString config.services.kavita.settings.Port}";
         proxyWebsockets = true;
