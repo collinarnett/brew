@@ -516,11 +516,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793821575,
-        "narHash": "sha256-bYALy9aawNoY0d62mui59aHxYnjB/cc0mm4nC5Mf0/Q=",
+        "lastModified": 1795967599,
+        "narHash": "sha256-cjz7BupdYwni6YyH3SBt0iZmtpgkjyGc87z2Cw8lBQU=",
         "owner": "collinarnett",
         "repo": "grocy-haskell",
-        "rev": "98c9df2e50ebf39f9aaab9d1de55096604154570",
+        "rev": "eb38fec4c5eba1d2b24c47f96cda7c53a1d6fa85",
         "type": "github"
       },
       "original": {

@@ -45,7 +45,6 @@
     }:
     let
       cfg = config.brew.grocy-mcp;
-      tomlFormat = pkgs.formats.toml { };
     in
     {
       options.brew.grocy-mcp = {
@@ -58,7 +57,7 @@
           type = lib.types.str;
           description = ''
             Runtime path of the file holding the Grocy API key, rendered
-            into the configuration as grocy.api-key-file.
+            into the configuration as apiKeyFile.
           '';
         };
         grocyUrl = lib.mkOption {
@@ -68,12 +67,12 @@
         };
       };
       config = lib.mkIf cfg.enable {
-        xdg.configFile."grocy-mcp/config.toml".source = tomlFormat.generate "grocy-mcp-config.toml" {
-          grocy = {
-            url = cfg.grocyUrl;
-            "api-key-file" = cfg.grocyApiKeyFile;
-          };
-        };
+        xdg.configFile."grocy-mcp/config.dhall".source =
+          pkgs.writeDhall "grocy-mcp-config.dhall" pkgs.grocy-mcp-config-schema
+            {
+              url = cfg.grocyUrl;
+              apiKeyFile = cfg.grocyApiKeyFile;
+            };
         programs.mcp.servers.grocy.command = lib.getExe pkgs.grocy-mcp;
       };
     };
