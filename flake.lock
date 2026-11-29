@@ -1897,11 +1897,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793821581,
-        "narHash": "sha256-eDCywYIGVR5DsF6jhlpXZPjVGm03Q4ub4o3gY5uU1NQ=",
+        "lastModified": 1795912588,
+        "narHash": "sha256-0tCFvBR2h0Wb471nyq9ktKrsJNZkLnMc15tNqVSlo5g=",
         "owner": "collinarnett",
         "repo": "walmart-haskell",
-        "rev": "1b705a584cf04f0826a3f88a39efb86bfa4ca626",
+        "rev": "926cfdf1a346c4be0bef876f3aa6357a4c6ca485",
         "type": "github"
       },
       "original": {
