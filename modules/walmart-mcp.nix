@@ -34,21 +34,12 @@
         };
       };
       config = lib.mkIf cfg.enable {
-        # json-to-dhall checks the file against the schema walmart-config
-        # ships, so a config the programs would refuse fails the build.
         xdg.configFile."walmart/config.dhall".source =
-          pkgs.runCommand "walmart-config.dhall"
+          pkgs.writeDhall "walmart-config.dhall" pkgs.walmart-config-schema
             {
-              nativeBuildInputs = [ pkgs.dhall-json ];
-              json = builtins.toJSON {
-                operations = lib.mapAttrsToList (name: hash: { inherit name hash; }) cfg.seededOperations;
-                renderer.lightpanda = lib.getExe pkgs.lightpanda;
-              };
-              passAsFile = [ "json" ];
-            }
-            ''
-              json-to-dhall '(${pkgs.walmart-config-schema}).Type' --file "$jsonPath" --output "$out"
-            '';
+              operations = lib.mapAttrsToList (name: hash: { inherit name hash; }) cfg.seededOperations;
+              renderer.lightpanda = lib.getExe pkgs.lightpanda;
+            };
         home.packages = [ pkgs.walmart-extractor ];
         programs.mcp.servers.walmart.command = lib.getExe pkgs.walmart-mcp;
       };

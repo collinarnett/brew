@@ -48,6 +48,21 @@ in
   recap-triage = prev.callPackage ./recap-triage { };
   tangaria = prev.callPackage ./tangaria { };
   widevine-firefox = prev.callPackage ./widevine-firefox.nix { };
+  # A program's Dhall config file rendered from a Nix value. The schema is
+  # the { Type, default } record the program ships; json-to-dhall refuses a
+  # value that does not fit its Type, so a config the program would reject
+  # fails the build.
+  writeDhall =
+    name: schema: value:
+    prev.runCommand name
+      {
+        nativeBuildInputs = [ prev.dhall-json ];
+        json = builtins.toJSON value;
+        passAsFile = [ "json" ];
+      }
+      ''
+        json-to-dhall '(${schema}).Type' --file "$jsonPath" --output "$out"
+      '';
   haskellPackages = prev.haskellPackages.override {
     overrides =
       hfinal: hprev:
