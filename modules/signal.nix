@@ -9,12 +9,11 @@
     }:
     let
       cfg = config.brew.signal;
-      tomlFormat = pkgs.formats.toml { };
       historyDir = "${config.xdg.dataHome}/signal-mcp";
       # A fixed path the config can name: MCP clients start the servers with
       # too little environment to find the runtime directory.
       socketPath = "${config.xdg.stateHome}/signal-cli/socket";
-      configPath = "${config.xdg.configHome}/signal-mcp/config.toml";
+      configPath = "${config.xdg.configHome}/signal-mcp/config.dhall";
       tool = name: "mcp__plugin_hm_signal__${name}";
     in
     {
@@ -70,12 +69,12 @@
         };
 
         systemd.user.tmpfiles.rules = [ "d ${historyDir} 0700 - - -" ];
-        xdg.configFile."signal-mcp/config.toml".source = tomlFormat.generate "signal-mcp-config.toml" {
-          signal = {
-            database = "${historyDir}/messages.db";
-            socket = socketPath;
-          };
-        };
+        xdg.configFile."signal-mcp/config.dhall".source =
+          pkgs.writeDhall "signal-mcp-config.dhall" ../pkgs/signal-mcp/Config.dhall
+            {
+              database = "${historyDir}/messages.db";
+              socket = socketPath;
+            };
 
         systemd.user.services.signal-mcp-ingest = {
           Unit = {

@@ -9,6 +9,9 @@ extra-source-files: test/golden/*.json
                   , test/golden/*.events
                   , test/desktop/*.json
                   , test/desktop/*.events
+                  , test/config/*.dhall
+                  , Config.dhall
+                  , example.dhall
 
 common opts
   default-language: GHC2021
@@ -37,6 +40,7 @@ library
                   , base64-bytestring
                   , bytestring
                   , containers
+                  , dhall
                   , directory
                   , filepath
                   , http-types
@@ -46,7 +50,6 @@ library
                   , sqlite-simple
                   , text
                   , time
-                  , toml-parser
                   , typed-process
 
 executable signal-mcp

@@ -25,6 +25,7 @@ import Test.Tasty
 import Test.Tasty.Golden (findByExtension, goldenVsString)
 import Test.Tasty.Hedgehog (testProperty)
 
+import SignalMcp.Config
 import SignalMcp.Conversation
 import SignalMcp.Daemon (Outgoing (..), OutgoingFile (..))
 import SignalMcp.Desktop
@@ -44,6 +45,7 @@ main = do
       , testGroup "store" storeProperties
       , testGroup "desktop import" desktopProperties
       , testGroup "outgoing messages" outgoingProperties
+      , testGroup "config" configProperties
       , desktopGolden
       ]
 
@@ -613,3 +615,26 @@ refused :: Either Text Outgoing -> PropertyT IO ()
 refused = \case
   Left _ -> success
   Right outgoing -> annotateShow outgoing >> failure
+
+-- Config ------------------------------------------------------------------
+
+configProperties :: [TestTree]
+configProperties =
+  [ -- The example is written by record completion against the shipped
+    -- schema, so it loads only while the schema's Type and the decoder agree
+    -- on every field.
+    testProperty "the example config loads" . withTests 1 . property $ do
+      config <- evalIO (loadConfig "example.dhall")
+      fmap cfgDatabase config === Right "/home/me/.local/share/signal-mcp/messages.db"
+      fmap (daemonAccount . cfgDaemon) config === Right Nothing
+  , testProperty "a misspelled field is an error, not an ignored setting" . withTests 1 . property $ do
+      loaded <- evalIO (loadConfig "test/config/unknown-field.dhall")
+      assert (isInvalid loaded)
+  , testProperty "a relative database path is refused" . withTests 1 . property $ do
+      loaded <- evalIO (loadConfig "test/config/relative-database.dhall")
+      loaded === Left (ConfigFieldUnusable "database" "must be an absolute path")
+  ]
+  where
+    isInvalid = \case
+      Left (ConfigInvalid _ _) -> True
+      _ -> False

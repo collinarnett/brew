@@ -35,7 +35,7 @@ receives no history from before it was linked, but Signal Desktop keeps the
 history it received since it was linked:
 
 ```
-signal-mcp import-desktop ~/.config/Signal [config.toml]
+signal-mcp import-desktop ~/.config/Signal [config.dhall]
 ```
 
 adds every message from Desktop's database that the history lacks, with its
@@ -59,13 +59,20 @@ a directory only the account owner can reach.
 
 ## Config
 
-Config lives at `$XDG_CONFIG_HOME/signal-mcp/config.toml`, or at a path given
-after the mode. Nothing is read from the environment, because MCP clients start
-servers with little of it:
+Config lives at `$XDG_CONFIG_HOME/signal-mcp/config.dhall`, or at a path given
+after the mode. It is a [Dhall](https://dhall-lang.org) file typed by the
+[`Config.dhall`](Config.dhall) schema. Nothing is read from the environment,
+because MCP clients start servers with little of it:
 
-```toml
-[signal]
-database = "/home/me/.local/share/signal-mcp/messages.db"
-socket = "/home/me/.local/state/signal-cli/socket"
-# account = "+15555550100"  # required only when signal-cli holds several
+```dhall
+let Config = ./Config.dhall
+
+in  Config::{
+    , database = "/home/me/.local/share/signal-mcp/messages.db"
+    , socket = "/home/me/.local/state/signal-cli/socket"
+    -- Required only when signal-cli holds several accounts:
+    -- , account = Some "+15555550100"
+    }
 ```
+
+A misspelled or missing field fails the load.

@@ -47,8 +47,8 @@ main = do
       _ -> usage
     usage =
       die
-        "Usage: signal-mcp (ingest | serve) [config.toml]\n\
-        \       signal-mcp import-desktop SIGNAL_DESKTOP_DIR [config.toml]"
+        "Usage: signal-mcp (ingest | serve) [config.dhall]\n\
+        \       signal-mcp import-desktop SIGNAL_DESKTOP_DIR [config.dhall]"
     serve serverInstructions toolList handler =
       runMcpServerStdio
         McpServerInfo {serverName = "signal", serverVersion = "0.1.0.0", serverInstructions = serverInstructions}
