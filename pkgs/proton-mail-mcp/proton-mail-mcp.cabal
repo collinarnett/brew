@@ -6,6 +6,9 @@ license:         AGPL-3.0-or-later
 build-type:      Simple
 extra-doc-files: README.md
 extra-source-files: test/golden/*.eml
+                  , test/config/*.dhall
+                  , Config.dhall
+                  , example.dhall
 
 common opts
   default-language: GHC2021
@@ -34,6 +37,7 @@ library
                   , crypton-x509
                   , crypton-x509-store
                   , crypton-x509-validation
+                  , dhall
                   , directory
                   , filepath
                   , lens
@@ -44,7 +48,6 @@ library
                   , text
                   , time
                   , tls >= 2.1 && < 2.2
-                  , toml-parser
 
 executable proton-mail-mcp
   import:           opts

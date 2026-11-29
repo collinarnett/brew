@@ -13,7 +13,7 @@ main = do
   configPath <- getArgs >>= \case
     [] -> defaultConfigPath
     [path] -> pure path
-    _ -> die "Usage: proton-mail-mcp [config.toml]"
+    _ -> die "Usage: proton-mail-mcp [config.dhall]"
   config <- loadConfig configPath >>= either (die . renderConfigError) pure
   runMcpServerStdio
     McpServerInfo

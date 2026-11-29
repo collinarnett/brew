@@ -18,21 +18,28 @@ it, and the server tells its client to treat it as data.
 match, which misses words in base64 or quoted-printable bodies. Bodies in charsets other than ASCII, UTF-8 and
 ISO-8859-1 come back as `body_error`.
 
-Config at `$XDG_CONFIG_HOME/proton-mail-mcp/config.toml`:
+Config at `$XDG_CONFIG_HOME/proton-mail-mcp/config.dhall`, a
+[Dhall](https://dhall-lang.org) file typed by the [`Config.dhall`](Config.dhall)
+schema:
 
-```toml
-[bridge]
-username = "me@example.org"
-password-file = "/path/to/bridge-password"
-certificate-file = "/path/to/cert.pem"
-draft-from = "Me <me@example.org>"
-# host = "127.0.0.1"
-# imap-port = 1143
+```dhall
+let Config = ./Config.dhall
+
+in  Config::{
+    , username = "me@example.org"
+    , passwordFile = "/path/to/bridge-password"
+    , certificateFile = "/path/to/cert.pem"
+    , draftFrom = "Me <me@example.org>"
+    -- Optional, shown with their defaults:
+    -- , host = Some "127.0.0.1"
+    -- , imapPort = Some 1143
+    }
 ```
 
 `username` and the password are the ones `info` prints in `protonmail-bridge
---cli`, never the Proton account password. `certificate-file` is the
+--cli`, never the Proton account password. `certificateFile` is the
 `cert.pem` from `cert export`; the server accepts exactly that certificate.
+A misspelled or missing field fails the load.
 
 ## Tests
 

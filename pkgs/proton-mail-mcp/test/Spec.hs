@@ -308,20 +308,17 @@ readingProperties =
 
 configProperties :: [TestTree]
 configProperties =
-  [ testProperty "parses the documented file" . property $ do
-      raw <- evalEither (parseConfig documented)
-      rawImapPort raw === Just 1143
-      rawPasswordFile raw === "/run/secrets/bridge"
-  , testProperty "a misspelled key is an error, not an ignored setting" . property $
-      either (const True) (const False) (parseConfig (documented <> "pasword = \"x\"\n")) === True
-  , testProperty "password-file is required" . property $
-      either (const True) (const False) (parseConfig (T.replace "password-file" "other" documented)) === True
+  [ -- The example is written by record completion against the shipped
+    -- schema, so it parses only while the schema's Type and the decoder
+    -- agree on every field.
+    testProperty "parses the documented file" . withTests 1 . property $ do
+      raw <- evalIO (parseConfig "example.dhall") >>= evalEither
+      imapPort raw === Just 1143
+      passwordFile raw === "/run/secrets/bridge"
+  , testProperty "a misspelled key is an error, not an ignored setting" . withTests 1 . property $ do
+      parsed <- evalIO (parseConfig "test/config/unknown-field.dhall")
+      either (const True) (const False) parsed === True
+  , testProperty "passwordFile is required" . withTests 1 . property $ do
+      parsed <- evalIO (parseConfig "test/config/missing-password-file.dhall")
+      either (const True) (const False) parsed === True
   ]
-  where
-    documented =
-      "[bridge]\n\
-      \username = \"me@example.org\"\n\
-      \password-file = \"/run/secrets/bridge\"\n\
-      \certificate-file = \"/var/lib/bridge/cert.pem\"\n\
-      \draft-from = \"me@example.org\"\n\
-      \imap-port = 1143\n"

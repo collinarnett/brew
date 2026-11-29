@@ -9,7 +9,6 @@
     }:
     let
       cfg = config.brew.proton-mail;
-      tomlFormat = pkgs.formats.toml { };
       bridgeState = "${config.xdg.dataHome}/protonmail";
       keychainHome = "${bridgeState}/keychain/gnupg";
       passwordStore = "${bridgeState}/keychain/password-store";
@@ -97,15 +96,13 @@
           Unit.ConditionPathExists = "${passwordStore}/.gpg-id";
           Service.Environment = keychainEnvironment;
         };
-        xdg.configFile."proton-mail-mcp/config.toml".source =
-          tomlFormat.generate "proton-mail-mcp-config.toml"
+        xdg.configFile."proton-mail-mcp/config.dhall".source =
+          pkgs.writeDhall "proton-mail-mcp-config.dhall" ../pkgs/proton-mail-mcp/Config.dhall
             {
-              bridge = {
-                username = cfg.address;
-                password-file = "${mcpState}/bridge-password";
-                certificate-file = "${mcpState}/cert.pem";
-                draft-from = cfg.address;
-              };
+              username = cfg.address;
+              passwordFile = "${mcpState}/bridge-password";
+              certificateFile = "${mcpState}/cert.pem";
+              draftFrom = cfg.address;
             };
         programs.mcp.servers.proton-mail.command = lib.getExe pkgs.proton-mail-mcp;
       };
