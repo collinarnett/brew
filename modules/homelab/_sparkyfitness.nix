@@ -72,12 +72,14 @@ in
       locations."^~ /.well-known/oauth-".proxyPass = "http://127.0.0.1:${toString sparky.port}";
     };
 
-    # The remote MCP endpoint only accepts OAuth tokens once this admin
-    # setting is on, and it lives in the database rather than the
-    # environment. The backend creates the column in its startup
-    # migrations, so this waits for it before setting it.
-    systemd.services.sparkyfitness-mcp-oauth = {
-      description = "Enable SparkyFitness remote MCP OAuth";
+    # Admin settings live in the database rather than the environment.
+    # The remote MCP endpoint only accepts OAuth tokens once
+    # mcp_oauth_enabled is on. The version check asks GitHub for the
+    # latest release and shows every user a new-release popup; the flake
+    # pin decides the version here. The backend creates both columns in
+    # its startup migrations, so this waits for them before setting them.
+    systemd.services.sparkyfitness-global-settings = {
+      description = "Apply SparkyFitness admin settings";
       wantedBy = [ "multi-user.target" ];
       after = [ "sparkyfitness.service" ];
       requires = [ "sparkyfitness.service" ];
@@ -89,13 +91,13 @@ in
       };
       script = ''
         for _ in $(seq 60); do
-          if [ "$(psql -d ${sparky.database.name} -tAc "SELECT 1 FROM information_schema.columns WHERE table_name = 'global_settings' AND column_name = 'mcp_oauth_enabled'")" = 1 ]; then
-            psql -d ${sparky.database.name} -c "UPDATE global_settings SET mcp_oauth_enabled = true WHERE id = 1"
+          if [ "$(psql -d ${sparky.database.name} -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name = 'global_settings' AND column_name IN ('mcp_oauth_enabled', 'enable_version_check')")" = 2 ]; then
+            psql -d ${sparky.database.name} -c "UPDATE global_settings SET mcp_oauth_enabled = true, enable_version_check = false WHERE id = 1"
             exit 0
           fi
           sleep 1
         done
-        echo "global_settings.mcp_oauth_enabled did not appear within 60 seconds" >&2
+        echo "global_settings.mcp_oauth_enabled and enable_version_check did not appear within 60 seconds" >&2
         exit 1
       '';
     };
