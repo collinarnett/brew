@@ -413,6 +413,29 @@ in
     "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
   };
 
+  # After boot, Tiger Lake's display audio reaches the Samsung TV as silence
+  # although ALSA plays and PipeWire's streams run; one suspend and resume with
+  # the TV connected restores sound until the next boot. This is
+  # thesofproject/linux#5983, which has no kernel fix.
+  systemd.services.resume-for-tv-audio = {
+    description = "Suspend once with the TV connected so it plays HDMI audio";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "cage-tty1.service" ];
+    path = with pkgs; [ util-linux ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      for _ in $(seq 30); do
+        grep -qx connected /sys/class/drm/card*-DP-*/status && break
+        sleep 1
+      done
+      if ! grep -qx connected /sys/class/drm/card*-DP-*/status; then
+        echo "no display connected after 30 s; TV audio stays silent" >&2
+        exit 1
+      fi
+      rtcwake -m mem -s 2
+    '';
+  };
+
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
   # kernel module; xpadneo's udev rules bind supported controllers to it,
   # give the seat user its input device, and hide the raw HID node so games
