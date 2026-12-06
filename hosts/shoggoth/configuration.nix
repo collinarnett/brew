@@ -414,25 +414,28 @@ in
   };
 
   # After boot, Tiger Lake's display audio reaches the Samsung TV as silence
-  # although ALSA plays and PipeWire's streams run; one suspend and resume with
-  # the TV connected restores sound until the next boot. This is
-  # thesofproject/linux#5983, which has no kernel fix.
+  # although ALSA plays and PipeWire's streams run; a suspend of 10 seconds,
+  # taken while the HDMI audio device is playing, restores sound until the next
+  # boot. Suspends of 2 to 4 seconds, or one taken before Kodi opens the
+  # device, leave it silent. This is thesofproject/linux#5983, which has no
+  # kernel fix.
   systemd.services.resume-for-tv-audio = {
-    description = "Suspend once with the TV connected so it plays HDMI audio";
+    description = "Suspend once while HDMI audio plays so the TV outputs it";
     wantedBy = [ "multi-user.target" ];
     after = [ "cage-tty1.service" ];
     path = with pkgs; [ util-linux ];
     serviceConfig.Type = "oneshot";
     script = ''
+      playing() { grep -qx 'state: RUNNING' /proc/asound/card*/pcm*p/sub*/status; }
       for _ in $(seq 30); do
-        grep -qx connected /sys/class/drm/card*-DP-*/status && break
+        playing && break
         sleep 1
       done
-      if ! grep -qx connected /sys/class/drm/card*-DP-*/status; then
-        echo "no display connected after 30 s; TV audio stays silent" >&2
+      if ! playing; then
+        echo "no audio device playing after 30 s; TV audio stays silent" >&2
         exit 1
       fi
-      rtcwake -m mem -s 2
+      rtcwake -m mem -s 10
     '';
   };
 
