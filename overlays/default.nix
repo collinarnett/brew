@@ -34,6 +34,15 @@ inputs: final: prev: {
     patches = old.patches ++ [ ./patches/kodi-wayland-apply-os-cursor-visibility.patch ];
   });
 
+  # cage shows its own arrow whenever an input device is added, even when the
+  # pointer is already over a client that hid the cursor. The pointer does not
+  # re-enter, so the client never hides it again: connecting a gamepad that
+  # also registers a mouse device brings the arrow back over Kodi. The patch
+  # sets the arrow only when the seat first gains a pointer.
+  cage = prev.cage.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ./patches/cage-keep-client-cursor-on-new-pointer.patch ];
+  });
+
   # Monica 4 has no single sign-on; this signs in the user the homelab's
   # forward-auth proxy has already identified (see modules/homelab/_monica.nix).
   monica = prev.monica.overrideAttrs (old: {

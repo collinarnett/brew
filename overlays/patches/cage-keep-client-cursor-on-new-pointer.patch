@@ -1,0 +1,20 @@
+--- a/seat.c	2026-12-05 21:53:22.829144752 -0500
++++ b/seat.c	2026-12-05 21:53:22.849144911 -0500
+@@ -124,12 +124,15 @@
+ 	if (!wl_list_empty(&seat->touch)) {
+ 		caps |= WL_SEAT_CAPABILITY_TOUCH;
+ 	}
++	bool had_pointer = seat->seat->capabilities & WL_SEAT_CAPABILITY_POINTER;
+ 	wlr_seat_set_capabilities(seat->seat, caps);
+ 
+-	/* Hide cursor if the seat doesn't have pointer capability. */
++	/* Hide cursor if the seat doesn't have pointer capability. A further
++	 * pointer device keeps the image the focused client set, since the
++	 * client receives no new enter event to set it again. */
+ 	if ((caps & WL_SEAT_CAPABILITY_POINTER) == 0) {
+ 		wlr_cursor_unset_image(seat->cursor);
+-	} else {
++	} else if (!had_pointer) {
+ 		wlr_cursor_set_xcursor(seat->cursor, seat->xcursor_manager, DEFAULT_XCURSOR);
+ 	}
+ }
