@@ -428,77 +428,42 @@ in
   };
 
   # After boot, Tiger Lake's display audio reaches the Samsung TV as silence
-  # although ALSA plays and PipeWire's streams run. Powering the display down
-  # once, after the HDMI audio device exists and while nothing plays on it,
-  # restores sound until the next boot; the display has powered down when the
-  # DMC firmware's DC3 -> DC5 count rises. Audio playing on the device keeps
-  # the display powered, so this runs before Kodi starts. A deploy must not
-  # run it again: switching the connector off under cage drops Kodi's audio
-  # stream. This is thesofproject/linux#5983, which has no kernel fix.
-  systemd.services.power-cycle-display-for-tv-audio = {
-    description = "Power the display down once so the TV outputs HDMI audio";
+  # although ALSA plays and PipeWire's streams run; a suspend of 10 seconds,
+  # taken while the HDMI audio device is playing, restores sound until the next
+  # boot. Suspends of 2 to 4 seconds, or one taken before Kodi opens the
+  # device, leave it silent. This is thesofproject/linux#5983, which has no
+  # kernel fix.
+  systemd.services.resume-for-tv-audio = {
+    description = "Suspend once while HDMI audio plays so the TV outputs it";
     wantedBy = [ "multi-user.target" ];
-    after = [ "sound.target" ];
-    before = [ "cage-tty1.service" ];
-    restartIfChanged = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
+    after = [ "cage-tty1.service" ];
+    path = with pkgs; [ util-linux ];
+    serviceConfig.Type = "oneshot";
     script = ''
-      hdmi_audio() { grep -qs '^name: HDMI' /proc/asound/card*/pcm*p/info; }
-      dc5_entries() {
-        grep -hs 'DC3 -> DC5 count' /sys/kernel/debug/dri/*/i915_dmc_info |
-          head -n 1 | grep -o '[0-9]*$'
-      }
-
-      for _ in $(seq 30); do
-        hdmi_audio && break
-        sleep 1
-      done
-      if ! hdmi_audio; then
-        echo "no HDMI audio device after 30 s; TV audio stays silent" >&2
-        exit 1
-      fi
-
-      connectors=()
-      for connector in /sys/class/drm/card*-*; do
-        case "$connector" in *-eDP-*) continue ;; esac
-        [ "$(cat "$connector/status" 2>/dev/null)" = connected ] &&
-          connectors+=("$connector")
-      done
-      if [ ''${#connectors[@]} -eq 0 ]; then
-        echo "no external display connected; TV audio stays silent" >&2
-        exit 1
-      fi
-
-      restore() {
-        for connector in "''${connectors[@]}"; do
-          echo detect > "$connector/status"
+      playing() {
+        for pcm in /proc/asound/card*/pcm*p; do
+          grep -q '^name: HDMI' "$pcm/info" &&
+            grep -qx 'state: RUNNING' "$pcm"/sub*/status && return 0
         done
+        return 1
       }
-      trap restore EXIT
-
-      before=$(dc5_entries)
-      if [ -z "$before" ]; then
-        echo "no i915_dmc_info DC5 count in debugfs; TV audio stays silent" >&2
-        exit 1
-      fi
-      for connector in "''${connectors[@]}"; do
-        echo off > "$connector/status"
-      done
       for _ in $(seq 30); do
-        [ "$(dc5_entries)" -gt "$before" ] && exit 0
+        playing && break
         sleep 1
       done
-      echo "display did not power down within 30 s; TV audio stays silent" >&2
-      exit 1
+      if ! playing; then
+        echo "no HDMI audio device playing after 30 s; TV audio stays silent" >&2
+        exit 1
+      fi
+      rtcwake -m mem -s 10
     '';
   };
 
-  # A boot entry that leaves TV audio silent, for testing recoveries.
-  specialisation.no-tv-audio-fix.configuration = {
-    systemd.services.power-cycle-display-for-tv-audio.enable = false;
+  # A boot entry that leaves TV audio silent, for testing recoveries other
+  # than the suspend. A suspend also stops a USB microphone on the dongle
+  # from capturing until it is replugged.
+  specialisation.no-tv-audio-suspend.configuration = {
+    systemd.services.resume-for-tv-audio.enable = false;
   };
 
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
