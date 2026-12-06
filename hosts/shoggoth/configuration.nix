@@ -459,12 +459,10 @@ in
     '';
   };
 
-  # Linux 6.6 predates i915's audio fastset (v6.8), which adds audio to the
-  # display the firmware lit at boot without retraining the link. This boot
-  # entry runs 6.6 without the suspend, to test whether the TV plays HDMI
-  # audio from a cold boot on a kernel that retrains.
-  specialisation.linux-6_6.configuration = {
-    boot.kernelPackages = pkgs.linuxPackages_6_6;
+  # A boot entry that leaves TV audio silent, for testing recoveries other
+  # than the suspend. A suspend also stops a USB microphone on the dongle
+  # from capturing until it is replugged.
+  specialisation.no-tv-audio-suspend.configuration = {
     systemd.services.resume-for-tv-audio.enable = false;
   };
 
