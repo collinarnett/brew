@@ -439,6 +439,15 @@ in
     '';
   };
 
+  # Linux 6.6 predates i915's audio fastset (v6.8), which adds audio to the
+  # display the firmware lit at boot without retraining the link. This boot
+  # entry runs 6.6 without the suspend, to test whether the TV plays HDMI
+  # audio from a cold boot on a kernel that retrains.
+  specialisation.linux-6_6.configuration = {
+    boot.kernelPackages = pkgs.linuxPackages_6_6;
+    systemd.services.resume-for-tv-audio.enable = false;
+  };
+
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
   # kernel module; xpadneo's udev rules bind supported controllers to it,
   # give the seat user its input device, and hide the raw HID node so games
