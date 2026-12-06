@@ -408,6 +408,20 @@ in
     ];
   };
 
+  # A USB device with a headphone output, such as a microphone, otherwise
+  # outranks the TV and becomes the default sink, and Kodi then plays into it.
+  services.pipewire.wireplumber.extraConfig."53-tv-default-sink" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.hdmi-stereo"; } ];
+        actions.update-props = {
+          "priority.session" = 3000;
+          "priority.driver" = 3000;
+        };
+      }
+    ];
+  };
+
   # The TV remote sets the loudness; PipeWire passes audio through at full scale.
   services.pipewire.wireplumber.extraConfig."52-full-volume" = {
     "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
