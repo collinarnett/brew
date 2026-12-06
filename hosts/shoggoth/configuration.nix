@@ -440,13 +440,19 @@ in
     path = with pkgs; [ util-linux ];
     serviceConfig.Type = "oneshot";
     script = ''
-      playing() { grep -qx 'state: RUNNING' /proc/asound/card*/pcm*p/sub*/status; }
+      playing() {
+        for pcm in /proc/asound/card*/pcm*p; do
+          grep -q '^name: HDMI' "$pcm/info" &&
+            grep -qx 'state: RUNNING' "$pcm"/sub*/status && return 0
+        done
+        return 1
+      }
       for _ in $(seq 30); do
         playing && break
         sleep 1
       done
       if ! playing; then
-        echo "no audio device playing after 30 s; TV audio stays silent" >&2
+        echo "no HDMI audio device playing after 30 s; TV audio stays silent" >&2
         exit 1
       fi
       rtcwake -m mem -s 10
