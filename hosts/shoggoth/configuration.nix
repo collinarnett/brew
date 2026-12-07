@@ -422,6 +422,18 @@ in
     ];
   };
 
+  # The TV goes silent whenever the HDMI PCM is closed and reopened, and the
+  # boot-time suspend only fixes the PCM that is open across it. WirePlumber
+  # closes an idle sink's PCM after 5 s, which happens between videos.
+  services.pipewire.wireplumber.extraConfig."54-tv-never-suspend" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.hdmi-stereo"; } ];
+        actions.update-props."session.suspend-timeout-seconds" = 0;
+      }
+    ];
+  };
+
   # The TV remote sets the loudness; PipeWire passes audio through at full scale.
   services.pipewire.wireplumber.extraConfig."52-full-volume" = {
     "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
