@@ -561,6 +561,13 @@ in
     systemd.services.tv-audio-guard.enable = false;
   };
 
+  # PipeWire and WirePlumber log the ALSA devices, node states and links at
+  # debug level, so the journal shows why the TV sink stops starting.
+  services.pipewire.extraConfig.pipewire."60-debug-tv-sink"."context.properties"."log.level" =
+    "spa.alsa:D,pw.node:D,pw.link:D";
+  services.pipewire.wireplumber.extraConfig."60-debug-tv-sink"."context.properties"."log.level" =
+    "spa.alsa:D,s-monitors:D,s-node:D,s-linking:D";
+
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
   # kernel module; xpadneo's udev rules bind supported controllers to it,
   # give the seat user its input device, and hide the raw HID node so games
