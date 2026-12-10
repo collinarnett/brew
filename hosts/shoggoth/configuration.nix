@@ -117,6 +117,7 @@ let
   # Netflix and Crunchyroll lay out at 1080p proportions on the 4K TV,
   # readable from across the room.
   tvScale = 2;
+  tvSink = "alsa_output.pci-0000_00_1f.3.hdmi-stereo";
   pointerCursor = config.home-manager.users.${config.brew.user}.home.pointerCursor;
 
   # Estuary draws its own pointer image. This Pointer.xml draws the cursor
@@ -413,7 +414,7 @@ in
   services.pipewire.wireplumber.extraConfig."53-tv-default-sink" = {
     "monitor.alsa.rules" = [
       {
-        matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.hdmi-stereo"; } ];
+        matches = [ { "node.name" = tvSink; } ];
         actions.update-props = {
           "priority.session" = 3000;
           "priority.driver" = 3000;
@@ -428,7 +429,7 @@ in
   services.pipewire.wireplumber.extraConfig."54-tv-never-suspend" = {
     "monitor.alsa.rules" = [
       {
-        matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.hdmi-stereo"; } ];
+        matches = [ { "node.name" = tvSink; } ];
         actions.update-props."session.suspend-timeout-seconds" = 0;
       }
     ];
@@ -439,35 +440,117 @@ in
     "wireplumber.settings"."device.routes.default-sink-volume" = 1.0;
   };
 
-  # After boot, Tiger Lake's display audio reaches the Samsung TV as silence
-  # although ALSA plays and PipeWire's streams run; a suspend of 10 seconds,
-  # taken while the HDMI audio device is playing, restores sound until the next
-  # boot. Suspends of 2 to 4 seconds, or one taken before Kodi opens the
-  # device, leave it silent. This is thesofproject/linux#5983, which has no
-  # kernel fix.
-  systemd.services.resume-for-tv-audio = {
-    description = "Suspend once while HDMI audio plays so the TV outputs it";
+  # Tiger Lake's display audio reaches the Samsung TV as silence after boot,
+  # and again whenever the HDMI audio device is closed and reopened, although
+  # ALSA plays and PipeWire's streams run. This is thesofproject/linux#5983,
+  # which has no kernel fix. A suspend of 10 seconds, taken while the device
+  # plays, restores sound until the device next closes; suspends of 2 to 4
+  # seconds, or one taken while the device is closed, leave it silent.
+  # AUD_DP_DIP_STATUS (0x65f20) reads 0x00492482 only while the TV receives
+  # sound.
+  #
+  # After such a suspend PipeWire's TV sink can stop starting: streams stay
+  # linked to it in state "init" while the kernel opens the device without
+  # error. Restarting PipeWire, and then Kodi, whose audio engine does not
+  # reconnect to a restarted PipeWire, clears it.
+  #
+  # The suspend also drops the CEC logical address, which Kodi's libcec does
+  # not claim again. Claiming it without remote-control passthrough keeps the
+  # kernel's CEC input device from sending each remote key a second time.
+  systemd.services.tv-audio-guard = {
+    description = "Keep the TV's HDMI audio audible";
     wantedBy = [ "multi-user.target" ];
     after = [ "cage-tty1.service" ];
-    path = with pkgs; [ util-linux ];
-    serviceConfig.Type = "oneshot";
+    path = [
+      config.services.pipewire.package
+    ]
+    ++ (with pkgs; [
+      gawk
+      intel-gpu-tools
+      jq
+      util-linux
+      v4l-utils
+    ]);
+    serviceConfig.Restart = "on-failure";
     script = ''
-      playing() {
+      user=${config.brew.user}
+      runtime=/run/user/$(id -u "$user")
+      audible=0x00492482
+
+      hdmi_playing() {
         for pcm in /proc/asound/card*/pcm*p; do
           grep -q '^name: HDMI' "$pcm/info" &&
             grep -qx 'state: RUNNING' "$pcm"/sub*/status && return 0
         done
         return 1
       }
-      for _ in $(seq 30); do
-        playing && break
-        sleep 1
+
+      dip_status() {
+        intel_reg read 0x65f20 | awk '{ print $NF }'
+      }
+
+      sink_link_states() {
+        timeout 5 runuser -u "$user" -- env XDG_RUNTIME_DIR="$runtime" pw-dump |
+          jq -r --arg sink ${tvSink} '
+            (map(select(.type == "PipeWire:Interface:Node"
+                        and .info.props["node.name"] == $sink)) | first | .id) as $id
+            | .[]
+            | select(.type == "PipeWire:Interface:Link" and .info["input-node-id"] == $id)
+            | .info.state'
+      }
+
+      claim_cec() {
+        for dev in /dev/cec*; do
+          for _ in $(seq 5); do
+            sleep 2
+            cec-ctl -d "$dev" --playback --osd-name Kodi --no-rc-passthrough >/dev/null &&
+              cec-ctl -d "$dev" | grep -qE 'Logical Address +: [0-9]' && break
+          done
+        done
+      }
+
+      # A recovery can itself leave TV audio broken, so at most four run in
+      # any 15 minutes.
+      recoveries=()
+      held=0
+      may_recover() {
+        local now recent=() t
+        now=$(date +%s)
+        for t in "''${recoveries[@]}"; do
+          (( now - t < 900 )) && recent+=("$t")
+        done
+        recoveries=("''${recent[@]}")
+        if (( ''${#recoveries[@]} >= 4 )); then
+          (( held )) || echo "four recoveries in 15 minutes; holding off" >&2
+          held=1
+          return 1
+        fi
+        held=0
+        recoveries+=("$now")
+      }
+
+      stuck=0
+      while sleep 5; do
+        if sink_link_states | grep -qxE 'init|negotiating|allocating|error'; then
+          stuck=$((stuck + 1))
+        else
+          stuck=0
+        fi
+        if (( stuck >= 2 )); then
+          stuck=0
+          if may_recover; then
+            echo "streams stuck starting on the TV sink; restarting PipeWire and Kodi"
+            systemctl --user -M "$user@" restart pipewire pipewire-pulse wireplumber
+            systemctl restart cage-tty1
+          fi
+        elif hdmi_playing && [ "$(dip_status)" != "$audible" ]; then
+          if may_recover; then
+            echo "TV receives silence (AUD_DP_DIP_STATUS $(dip_status)); suspending for 10 s"
+            rtcwake -m mem -s 10
+            claim_cec
+          fi
+        fi
       done
-      if ! playing; then
-        echo "no HDMI audio device playing after 30 s; TV audio stays silent" >&2
-        exit 1
-      fi
-      rtcwake -m mem -s 10
     '';
   };
 
@@ -475,7 +558,7 @@ in
   # than the suspend. A suspend also stops a USB microphone on the dongle
   # from capturing until it is replugged.
   specialisation.no-tv-audio-suspend.configuration = {
-    systemd.services.resume-for-tv-audio.enable = false;
+    systemd.services.tv-audio-guard.enable = false;
   };
 
   # Xbox controllers over Bluetooth. The nixpkgs package ships only the
