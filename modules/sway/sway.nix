@@ -89,7 +89,12 @@ let
 in
 {
   flake.modules.nixos.sway =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.brew.sway;
     in
@@ -98,6 +103,13 @@ in
       config = lib.mkIf cfg.enable {
         programs.sway.enable = true;
         security.pam.services.swaylock = { };
+
+        # The brightness keys bound below write the panel's brightness through
+        # sysfs, which is root-only until these rules hand it to the video
+        # group. logind offers SetBrightness as an alternative, but it only
+        # accepts a backlight whose parent is the seat's graphics card, so a
+        # panel driven by a bare PWM platform device is refused outright.
+        services.udev.packages = [ pkgs.brightnessctl ];
         home-manager.sharedModules = [
           {
             brew.sway = {
@@ -164,6 +176,7 @@ in
       ghostty = "${pkgs.ghostty}/bin/ghostty";
       wpctl = "${pkgs.wireplumber}/bin/wpctl";
       playerctl = "${pkgs.playerctl}/bin/playerctl";
+      brightnessctl = "${pkgs.brightnessctl}/bin/brightnessctl";
 
       logFile = "/tmp/sway-startup.log";
 
@@ -324,7 +337,9 @@ in
           wrapperFeatures.base = true;
           systemd.variables = [ "--all" ];
           config = {
-            terminal = "ghostty";
+            # kadath has no OpenGL 3.3, so it overrides these with foot and
+            # fuzzel; every other machine takes these.
+            terminal = lib.mkDefault "ghostty";
             output = cfg.outputs;
             modifier = cfg.modifier;
             bars = [ { command = "${pkgs.waybar}/bin/waybar"; } ];
@@ -370,7 +385,7 @@ in
               background = "#F8F8F2";
             };
             window.titlebar = false;
-            menu = "${pkgs.wofi}/bin/wofi";
+            menu = lib.mkDefault "${pkgs.wofi}/bin/wofi";
           };
           extraConfig = ''
             set $mod ${cfg.modifier}
@@ -380,6 +395,11 @@ in
             bindsym --locked XF86AudioPlay exec ${playerctl} play-pause
             bindsym --locked XF86AudioNext exec ${playerctl} next
             bindsym --locked XF86AudioPrev exec ${playerctl} previous
+            # --min-value keeps a step down off zero, which on a panel with
+            # no ambient light to fall back on leaves nothing on screen to
+            # aim the next keypress at.
+            bindsym --locked XF86MonBrightnessUp exec ${brightnessctl} --quiet set 5%+
+            bindsym --locked XF86MonBrightnessDown exec ${brightnessctl} --quiet --min-value set 5%-
             bindsym $mod+p exec ${pkgs.grim}/bin/grim -g "$(${pkgs.slurp}/bin/slurp -d)" - | ${pkgs.wl-clipboard}/bin/wl-copy -t image/png
           ''
           + cfg.extraConfig;

@@ -244,6 +244,8 @@
       "adbusers"
       "multimedia"
       "aws"
+      # Serial consoles, including kadath's over the headphone-jack UART.
+      "dialout"
     ];
     shell = pkgs.zsh;
     hashedPassword = "$y$j9T$x.RDCNGwrERU4QtCPXuGB1$5hKCIlIQvWLFTiMI90EOCARUWWqUFDS2oXdYI8JrLe3";
@@ -304,6 +306,11 @@
   documentation.dev.enable = true;
 
   # ── Nix Settings ──────────────────────────────────────────────────
+
+  # azathoth is the build host for kadath, an aarch64 phone. Registering
+  # qemu-aarch64 with binfmt_misc adds aarch64-linux to extra-platforms, so
+  # the parts of that closure the binary cache does not serve are built here.
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
   nix.settings = {
     trusted-users = [ "collin" ];

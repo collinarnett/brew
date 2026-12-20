@@ -21,6 +21,11 @@
     home-manager.url = "github:nix-community/home-manager";
     mcp-servers-nix.url = "github:natsukium/mcp-servers-nix";
     mcp-servers-nix.inputs.nixpkgs.follows = "nixpkgs";
+    # Mobile NixOS is not a flake; it is consumed by importing
+    # lib/configuration.nix for a device. It tracks nixpkgs unstable, which
+    # this flake already follows.
+    mobile-nixos.url = "github:mobile-nixos/mobile-nixos/development";
+    mobile-nixos.flake = false;
     moonshine.url = "github:hgaiser/moonshine";
     moonshine.inputs.nixpkgs.follows = "nixpkgs";
     import-tree.url = "github:vic/import-tree";
@@ -78,7 +83,8 @@
         brewNixosModules = builtins.attrValues config.flake.modules.nixos;
         brewHmModules = builtins.attrValues config.flake.modules.homeManager;
         machineBase = {
-          nixpkgs.hostPlatform = "x86_64-linux";
+          # kadath is aarch64; every other machine shares this value.
+          nixpkgs.hostPlatform = nixpkgs.lib.mkDefault "x86_64-linux";
           brew.user = "collin";
           # The iroh tunnel exposes sshd to the whole iroh network, leaving
           # SSH authentication as the only barrier. PAM's keyboard-interactive
@@ -192,6 +198,17 @@
                 machineBase
               ];
             };
+            kadath = {
+              imports = brewNixosModules ++ [
+                (import "${inputs.mobile-nixos}/lib/configuration.nix" {
+                  device = "pine64-pinephone";
+                })
+                ./hosts/kadath/configuration.nix
+                machineBase
+              ];
+              clan.core.networking.buildHost = "root@azathoth.clan";
+              clan.core.networking.forwardAgent = true;
+            };
             shoggoth = {
               imports = brewNixosModules ++ [
                 inputs.impermanence.nixosModules.impermanence
@@ -209,6 +226,14 @@
           { pkgs, ... }:
           {
             formatter = pkgs.nixfmt;
+            # Mobile NixOS builds the boot partition as a whole filesystem
+            # image: a bootstrap kernel plus the stage-0 initrd that kexecs
+            # into the generation kernel. The system closure carries kernel
+            # upgrades on its own, so this is written with dd only when
+            # stage-0 itself has to change. Building it is aarch64 work that
+            # azathoth's binfmt registration covers.
+            packages.kadath-boot-partition =
+              self.nixosConfigurations.kadath.config.mobile.outputs.u-boot.boot-partition;
             devShells.default =
               let
                 # The overlay defines the local packages and the mcp-server

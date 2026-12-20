@@ -119,6 +119,11 @@ agreement words as the first word ("Yes", "Exactly", "Correct"),
 "Absolutely!", "Certainly!" (crowd), "You're absolutely right" (crowd).
 [CL] [F51] [WAPO]
 
+A document or section that opens by describing itself ("This guide
+covers how to set up the build and the rules reviewers apply", "This
+section lists the conventions") *(review)*. Open on the first thing the
+reader needs: the first step, the rule, the fact.
+
 ## Closers
 
 "What I'd leave you with", "what I want you to see", a last line that
@@ -156,6 +161,12 @@ successor at 0.05 [ARIZE]); several dashes in one sentence; spaced-dash
 asides; the colon reveal; curly quotes in plain-text files; a semicolon
 standing in for *but* ("exists in theory; in practice, …"). [CL] [WP]
 [LTC] [ARIZE] [EX]
+
+Semicolons anywhere in prose *(review)*: a list whose items are split by
+semicolons ("the parser, which reads input; the cache, which stores
+results; and the server"), or two clauses joined by one ("It skips slow
+tests; run them with a flag"). Write separate sentences, or a list whose
+items need only commas.
 
 ## Rhythm
 

@@ -42,26 +42,34 @@ in
           });
         '';
 
-        # pcscd opens a reader once, when udev reports it. A reader held by a
-        # guest through a USB hostdev fails that open with LIBUSB_ERROR_BUSY,
-        # and releasing the hostdev produces no udev event, so pcscd never
-        # retries until it restarts. libvirt runs qemu hooks as root with the
-        # domain XML on stdin; "release" fires once the guest's devices are
-        # back on the host. --no-block keeps the hook from stalling libvirt.
+        # A reader is usable by one of host pcscd and a guest's USB hostdev at a
+        # time. pcscd opens a reader once, when udev reports it, and keeps it
+        # open while any client (Firefox with OpenSC) is connected. If it still
+        # holds the reader when qemu starts, both drive the device, pcscd
+        # resets it, and the guest sees "can't set config #1, error -32".
+        # "prepare" runs before qemu opens its devices, so pcscd and its socket
+        # stop there; the socket returns at "started", and a pcscd it activates
+        # then gets LIBUSB_ERROR_BUSY and skips the reader. Releasing the
+        # hostdev produces no udev event, so "release" restarts pcscd to pick
+        # the reader back up. libvirt runs qemu hooks as root with the domain
+        # XML on stdin, and waits on them before continuing.
         virtualisation.libvirtd.hooks.qemu = lib.mkIf config.virtualisation.libvirtd.enable {
-          pcscd-reclaim-usb = lib.getExe (
+          pcscd-hand-over-usb = lib.getExe (
             pkgs.writeShellApplication {
-              name = "pcscd-reclaim-usb";
+              name = "pcscd-hand-over-usb";
               runtimeInputs = with pkgs; [
                 libxml2
                 systemd
               ];
               text = ''
                 operation="$2"
-                [ "$operation" = release ] || exit 0
                 held_usb=$(xmllint --xpath 'boolean(/domain/devices/hostdev[@type="usb"])' -)
                 [ "$held_usb" = true ] || exit 0
-                systemctl --no-block restart pcscd.service
+                case "$operation" in
+                  prepare) systemctl stop pcscd.socket pcscd.service ;;
+                  started) systemctl --no-block start pcscd.socket ;;
+                  release) systemctl --no-block restart pcscd.service ;;
+                esac
               '';
             }
           );
@@ -81,10 +89,10 @@ in
         '';
 
         # Puts the OpenSC from Firefox's own nixpkgs on the wrapper's
-        # LD_LIBRARY_PATH. firefox-esr reads this key too (its binaryName is
-        # "firefox"), and useGlobalPkgs carries it to the home-manager copy that
-        # launches first.
-        nixpkgs.config.firefox.smartcardSupport = true;
+        # LD_LIBRARY_PATH. programs.firefox builds finalPackage with
+        # wrapperConfig as the wrapper's entire cfg, so nixpkgs.config.firefox
+        # never reaches it.
+        programs.firefox.wrapperConfig.smartcardSupport = true;
 
         # /etc/firefox/policies/policies.json replaces the wrapper's own policy
         # file, so the wrapper's OpenSC registration is repeated here. The bare
