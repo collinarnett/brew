@@ -234,6 +234,7 @@
         # set, writes the challenge and waits on the change. Writes are
         # limited to _acme-challenge TXT records under this domain, so the
         # role cannot redirect a hostname.
+        brew.infra.awsIdentities.acme.owner = "acme";
         brew.infra.awsIdentities.acme.policyStatements = [
           {
             Effect = "Allow";

@@ -227,8 +227,7 @@
               environment = {
                 AWS_PROFILE = "default";
                 AWS_REGION = "us-east-1";
-                AWS_SHARED_CREDENTIALS_FILE =
-                  config.clan.core.vars.generators.restic-aws-credentials.files.restic-aws-credentials.path;
+                AWS_SHARED_CREDENTIALS_FILE = config.brew.infra.awsIdentities.restic.credentialsFile;
               };
             });
 

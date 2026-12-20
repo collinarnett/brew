@@ -42,8 +42,8 @@ in
     };
 
     # Kanidm terminates its own TLS even behind the reverse proxy, so it
-    # gets a real certificate through the route53 DNS challenge, sharing
-    # the acme credentials var with the other certs.
+    # gets a real certificate through the route53 DNS challenge, as the
+    # same acme Roles Anywhere identity as the other certs.
     security.acme = {
       acceptTerms = true;
       certs."idm.${cfg.domain}" = {
@@ -51,7 +51,7 @@ in
         dnsProvider = "route53";
         group = "kanidm";
         environmentFile = pkgs.writeText "kanidm-acme-env" ''
-          AWS_SHARED_CREDENTIALS_FILE=${vars.acme-aws-credentials.files.acme-aws-credentials.path}
+          AWS_SHARED_CREDENTIALS_FILE=${config.brew.infra.awsIdentities.acme.credentialsFile}
           AWS_PROFILE=default
           AWS_REGION=us-east-1
         '';

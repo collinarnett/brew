@@ -15,6 +15,8 @@
     }:
     let
       inherit (lib)
+        filterAttrs
+        getExe
         mapAttrs'
         mkEnableOption
         mkIf
@@ -24,6 +26,8 @@
         types
         ;
       cfg = config.brew.infra;
+      machineName = config.clan.core.settings.machine.name;
+      generators = config.clan.core.vars.generators;
 
       # Roles Anywhere accepts an end-entity certificate only if it is
       # X.509v3, not a CA, signed with SHA-256 or stronger, and carries the
@@ -31,12 +35,12 @@
       identityCertificate =
         name:
         let
-          commonName = "${config.clan.core.settings.machine.name}-${name}";
+          commonName = "${machineName}-${name}";
         in
         {
           dependencies = [ "infra-aws-ca" ];
           files."cert.pem".secret = false;
-          files."key.pem" = { };
+          files."key.pem".owner = cfg.awsIdentities.${name}.owner;
           validation = {
             inherit commonName;
             period = cfg.certificatePeriod;
@@ -73,12 +77,63 @@
         awsIdentities = mkOption {
           default = { };
           type = types.attrsOf (
-            types.submodule {
-              options.policyStatements = mkOption {
-                type = types.nonEmptyListOf (types.attrsOf types.anything);
-                description = "IAM policy statements granted to the role this identity assumes.";
-              };
-            }
+            types.submodule (
+              { name, config, ... }:
+              let
+                certificateFiles = generators."infra-aws-${name}".files;
+                rolesAnywhere = generators.infra-aws-roles-anywhere.files;
+                credentialsDirectory = "/run/credentials/${config.systemdService}.service";
+                certificate =
+                  if config.systemdService == null then
+                    certificateFiles."cert.pem".path
+                  else
+                    "${credentialsDirectory}/aws-certificate";
+                privateKey =
+                  if config.systemdService == null then
+                    certificateFiles."key.pem".path
+                  else
+                    "${credentialsDirectory}/aws-private-key";
+              in
+              {
+                options = {
+                  policyStatements = mkOption {
+                    type = types.nonEmptyListOf (types.attrsOf types.anything);
+                    description = "IAM policy statements granted to the role this identity assumes.";
+                  };
+
+                  owner = mkOption {
+                    type = types.str;
+                    default = "root";
+                    description = "User that reads the private key at its deployed path.";
+                  };
+
+                  systemdService = mkOption {
+                    type = types.nullOr types.str;
+                    default = null;
+                    example = "r53-ddns";
+                    description = ''
+                      Service that receives the certificate and private key
+                      through LoadCredential. A service with DynamicUser has no
+                      fixed user to own the key, so it needs this.
+                    '';
+                  };
+
+                  credentialsFile = mkOption {
+                    type = types.path;
+                    readOnly = true;
+                    description = ''
+                      AWS shared credentials file whose default profile
+                      obtains this identity's role session from Roles
+                      Anywhere. Point AWS_SHARED_CREDENTIALS_FILE at it.
+                    '';
+                    default = pkgs.writeText "aws-${name}-credentials" ''
+                      [default]
+                      credential_process = ${getExe pkgs.aws-signing-helper} credential-process --certificate ${certificate} --private-key ${privateKey} --trust-anchor-arn ${rolesAnywhere.trust-anchor-arn.value} --profile-arn ${rolesAnywhere.profile-arn.value} --role-arn arn:aws:iam::${rolesAnywhere.account-id.value}:role/${machineName}-${name}
+                    '';
+                  };
+                };
+              }
+            )
           );
           description = ''
             AWS identities this machine holds through IAM Roles Anywhere.
@@ -158,6 +213,16 @@
           clan.core.vars.generators = mapAttrs' (
             name: _: nameValuePair "infra-aws-${name}" (identityCertificate name)
           ) cfg.awsIdentities;
+
+          systemd.services = mapAttrs' (
+            name: identity:
+            nameValuePair identity.systemdService {
+              serviceConfig.LoadCredential = [
+                "aws-certificate:${generators."infra-aws-${name}".files."cert.pem".path}"
+                "aws-private-key:${generators."infra-aws-${name}".files."key.pem".path}"
+              ];
+            }
+          ) (filterAttrs (_: identity: identity.systemdService != null) cfg.awsIdentities);
         })
       ];
     };

@@ -19,14 +19,14 @@ in
     };
 
     # Every vhost obtains its certificate through the route53 DNS
-    # challenge with the acme-scoped aws credentials var.
+    # challenge, authenticated as the acme Roles Anywhere identity.
     security.acme = {
       acceptTerms = true;
       defaults = {
         email = "collin@arnett.it";
         dnsProvider = "route53";
         environmentFile = pkgs.writeText "acme-route53-env" ''
-          AWS_SHARED_CREDENTIALS_FILE=${config.clan.core.vars.generators.acme-aws-credentials.files.acme-aws-credentials.path}
+          AWS_SHARED_CREDENTIALS_FILE=${config.brew.infra.awsIdentities.acme.credentialsFile}
           AWS_PROFILE=default
           AWS_REGION=us-east-1
         '';

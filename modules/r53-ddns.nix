@@ -55,7 +55,9 @@
           };
         };
 
-        # The updater only ever UPSERTs the A record of each hostname.
+        # The updater only ever UPSERTs the A record of each hostname. It
+        # runs as a DynamicUser, so its key arrives through LoadCredential.
+        brew.infra.awsIdentities.r53-ddns.systemdService = "r53-ddns";
         brew.infra.awsIdentities.r53-ddns.policyStatements = [
           {
             Effect = "Allow";
@@ -78,7 +80,12 @@
           zoneID = cfg.zoneId;
           ttl = 300;
           interval = "15min";
-          environmentFile = config.clan.core.vars.generators.r53-ddns.files.environment.path;
+          environmentFile = toString (
+            pkgs.writeText "r53-ddns-environment" ''
+              AWS_REGION=us-east-1
+              AWS_SHARED_CREDENTIALS_FILE=${config.brew.infra.awsIdentities.r53-ddns.credentialsFile}
+            ''
+          );
         };
 
         # r53-ddns publishes a record for every address family it can
