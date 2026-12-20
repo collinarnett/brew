@@ -194,7 +194,7 @@
             files.trust-anchor-arn.secret = false;
             files.profile-arn.secret = false;
             script = ''
-              echo "infra-aws-roles-anywhere is written by \`nix run .#infra\`, not generated." >&2
+              echo "infra-aws-roles-anywhere is written by \`nix run .#infra-apply\`, not generated." >&2
               exit 1
             '';
           };
@@ -229,6 +229,7 @@
 
   perSystem =
     {
+      config,
       inputs',
       lib,
       pkgs,
@@ -299,5 +300,34 @@
           })
         ];
       };
+
+      # terranix's default package and devshell run `tofu apply` directly.
+      # Here infra-plan saves an encrypted plan to infra/tfplan, and
+      # infra-apply applies that saved plan and nothing else, then deletes it.
+      terranix.exportPackages = false;
+      terranix.exportDevShells = false;
+      apps =
+        let
+          inherit (config.terranix.terranixConfigurations.infra.result) scripts;
+        in
+        {
+          infra-plan.program = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "infra-plan";
+              runtimeInputs = [ scripts.plan ];
+              text = ''plan -out=tfplan "$@"'';
+            }
+          );
+          infra-apply.program = lib.getExe (
+            pkgs.writeShellApplication {
+              name = "infra-apply";
+              runtimeInputs = [ scripts.apply ];
+              text = ''
+                apply tfplan
+                rm infra/tfplan
+              '';
+            }
+          );
+        };
     };
 }

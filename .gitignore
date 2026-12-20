@@ -59,3 +59,4 @@ dist-newstyle/
 /infra/.terraform.lock.hcl
 /infra/config.tf.json
 /infra/*.tfstate.backup
+/infra/tfplan
