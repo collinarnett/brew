@@ -66,20 +66,42 @@
       challengeVariable = path: "claude_connector_challenge_${lib.replaceStrings [ "-" ] [ "_" ] path}";
       resourceUrl = path: "https://${host}/${path}/mcp";
       metadataUrl = path: "https://${host}/.well-known/oauth-protected-resource/${path}/mcp";
-      # The bridge runs the same commands Claude Code does, read from the
+      # Named servers that need a system service while they start. The user
+      # manager cannot order against system units, and mcp-proxy exits when
+      # any one of its servers fails to start, so each of these runs in a
+      # system unit of its own, ordered after the services it needs.
+      systemBridges = {
+        home-assistant = {
+          port = 8098;
+          requires = [ "home-assistant.service" ];
+        };
+      };
+      # The bridges run the same commands Claude Code does, read from the
       # user's MCP server definitions.
       userServers = config.home-manager.users.${config.brew.user}.programs.mcp.servers;
-      bridgeConfig = (pkgs.formats.json { }).generate "mcp-proxy-servers.json" {
-        mcpServers = lib.genAttrs (lib.attrValues servers) (
-          name:
-          {
-            inherit (userServers.${name}) command;
-          }
-          // lib.optionalAttrs (userServers.${name}.args or null != null) {
-            inherit (userServers.${name}) args;
-          }
-        );
-      };
+      bridgeCommand =
+        port: names:
+        lib.escapeShellArgs [
+          (lib.getExe pkgs.mcp-proxy)
+          "--host=127.0.0.1"
+          "--port=${toString port}"
+          # claude.ai opens a connection with requests that carry no
+          # MCP session, and a stateful bridge refuses them with 400.
+          "--stateless"
+          "--named-server-config=${
+            (pkgs.formats.json { }).generate "mcp-proxy-servers.json" {
+              mcpServers = lib.genAttrs names (
+                name:
+                {
+                  inherit (userServers.${name}) command;
+                }
+                // lib.optionalAttrs (userServers.${name}.args or null != null) {
+                  inherit (userServers.${name}) args;
+                }
+              );
+            }
+          }"
+        ];
     in
     {
       options.brew.claude-connectors = {
@@ -201,24 +223,29 @@
                   "cookie_secret:${vars.claude-connectors.files.cookie_secret.path}"
                 ];
                 Restart = "on-failure";
-                ExecStart = lib.escapeShellArgs [
-                  (lib.getExe pkgs.oauth2-proxy)
-                  "--http-address=127.0.0.1:${toString authPort}"
-                  "--reverse-proxy=true"
-                  "--trusted-proxy-ip=127.0.0.1/32"
-                  "--provider=oidc"
-                  "--oidc-issuer-url=${issuer}"
-                  "--client-id=${clientId}"
-                  "--client-secret-file=%d/client_secret"
-                  "--code-challenge-method=S256"
-                  "--skip-jwt-bearer-tokens=true"
-                  "--api-route=^/"
-                  "--email-domain=*"
-                  # Access tokens identify the person by subject, not email.
-                  "--oidc-email-claim=sub"
-                  "--cookie-secret-file=%d/cookie_secret"
-                  "--upstream=http://127.0.0.1:${toString bridgePort}/"
-                ];
+                ExecStart = lib.escapeShellArgs (
+                  [
+                    (lib.getExe pkgs.oauth2-proxy)
+                    "--http-address=127.0.0.1:${toString authPort}"
+                    "--reverse-proxy=true"
+                    "--trusted-proxy-ip=127.0.0.1/32"
+                    "--provider=oidc"
+                    "--oidc-issuer-url=${issuer}"
+                    "--client-id=${clientId}"
+                    "--client-secret-file=%d/client_secret"
+                    "--code-challenge-method=S256"
+                    "--skip-jwt-bearer-tokens=true"
+                    "--api-route=^/"
+                    "--email-domain=*"
+                    # Access tokens identify the person by subject, not email.
+                    "--oidc-email-claim=sub"
+                    "--cookie-secret-file=%d/cookie_secret"
+                    "--upstream=http://127.0.0.1:${toString bridgePort}/"
+                  ]
+                  ++ lib.mapAttrsToList (
+                    name: bridge: "--upstream=http://127.0.0.1:${toString bridge.port}/servers/${name}/"
+                  ) systemBridges
+                );
               };
             };
 
@@ -313,19 +340,32 @@
                 Unit.Description = "Streamable HTTP bridge to the connector MCP servers";
                 Install.WantedBy = [ "default.target" ];
                 Service = {
-                  ExecStart = lib.escapeShellArgs [
-                    (lib.getExe pkgs.mcp-proxy)
-                    "--host=127.0.0.1"
-                    "--port=${toString bridgePort}"
-                    # claude.ai opens a connection with requests that carry no
-                    # MCP session, and a stateful bridge refuses them with 400.
-                    "--stateless"
-                    "--named-server-config=${bridgeConfig}"
-                  ];
+                  ExecStart = bridgeCommand bridgePort (
+                    lib.subtractLists (lib.attrNames systemBridges) (lib.attrValues servers)
+                  );
                   Restart = "on-failure";
                 };
               };
             };
+          }
+          {
+            systemd.services = lib.mapAttrs' (
+              name: bridge:
+              lib.nameValuePair "claude-connectors-${name}" {
+                description = "Streamable HTTP bridge to the ${name} connector MCP server";
+                wantedBy = [ "multi-user.target" ];
+                requires = bridge.requires;
+                after = bridge.requires;
+                # Restarting a service the server needs restarts the bridge
+                # once that service is ready again.
+                partOf = bridge.requires;
+                serviceConfig = {
+                  User = config.brew.user;
+                  ExecStart = bridgeCommand bridge.port [ name ];
+                  Restart = "on-failure";
+                };
+              }
+            ) systemBridges;
           }
         ]
       );

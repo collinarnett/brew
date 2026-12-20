@@ -55,7 +55,10 @@
               # The path names the Assist API alone: what the server can
               # read and control is the set of entities exposed to Assist,
               # whichever other LLM APIs the integration is set to serve.
-              url = "https://home-assistant.${config.brew.homelab.domain}/api/mcp/assist";
+              # Home Assistant runs on this host, and reaching it directly
+              # leaves home-assistant.service as the server's only
+              # dependency.
+              url = "http://127.0.0.1:8123/api/mcp/assist";
             };
           }
         ];
