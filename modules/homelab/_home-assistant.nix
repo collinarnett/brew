@@ -93,9 +93,27 @@ in
         "script ui" = "!include scripts.yaml";
         "scene ui" = "!include scenes.yaml";
 
-        # Home Assistant keeps its default theme in storage and only
-        # changes it through this action, so it is applied on each start.
+        shell_command.systemd_ready = "${config.systemd.package}/bin/systemd-notify --ready";
+
         automation = [
+          # Home Assistant has no systemd readiness of its own. Its start
+          # trigger fires once every integration is set up, and units
+          # ordered after home-assistant.service wait for it. initial_state
+          # overrides a toggle left off in the UI, which would otherwise
+          # hold the unit in activating for good.
+          {
+            alias = "Report readiness to systemd";
+            initial_state = true;
+            triggers = [
+              {
+                trigger = "homeassistant";
+                event = "start";
+              }
+            ];
+            actions = [ { action = "shell_command.systemd_ready"; } ];
+          }
+          # Home Assistant keeps its default theme in storage and only
+          # changes it through this action, so it is applied on each start.
           {
             alias = "Default theme";
             triggers = [
@@ -116,6 +134,15 @@ in
           }
         ];
       };
+    };
+
+    # The readiness automation runs systemd-notify as a child of hass.
+    # The recorder stage of startup has no timeout, since cutting it off
+    # can interrupt a database migration, so the start job has none either.
+    systemd.services.home-assistant.serviceConfig = {
+      Type = "notify";
+      NotifyAccess = "all";
+      TimeoutStartSec = "infinity";
     };
 
     systemd.services.home-assistant.preStart =
