@@ -29,6 +29,24 @@
       cfg = config.brew.infra;
       machineName = config.clan.core.settings.machine.name;
       generators = config.clan.core.vars.generators;
+      rolesAnywhere = generators.infra-aws-roles-anywhere.files;
+
+      # credential_process for every identity on this machine. It runs inside
+      # one of the identity's services, which systemd hands the certificate
+      # and key as credentials. The role is an argument because minio-go
+      # rejects a credential_process that has none.
+      signer = pkgs.writeShellApplication {
+        name = "aws-roles-anywhere-credentials";
+        runtimeInputs = [ pkgs.aws-signing-helper ];
+        text = ''
+          exec aws_signing_helper credential-process \
+            --certificate "$CREDENTIALS_DIRECTORY/aws-certificate" \
+            --private-key "$CREDENTIALS_DIRECTORY/aws-private-key" \
+            --trust-anchor-arn ${rolesAnywhere.trust-anchor-arn.value} \
+            --profile-arn ${rolesAnywhere.profile-arn.value} \
+            --role-arn "$1"
+        '';
+      };
 
       # Roles Anywhere accepts an end-entity certificate only if it is
       # X.509v3, not a CA, signed with SHA-256 or stronger, and carries the
@@ -80,23 +98,6 @@
           type = types.attrsOf (
             types.submodule (
               { name, ... }:
-              let
-                rolesAnywhere = generators.infra-aws-roles-anywhere.files;
-                # Runs inside one of the identity's services, which systemd
-                # hands the certificate and key as credentials.
-                signer = pkgs.writeShellApplication {
-                  name = "aws-${name}-credentials";
-                  runtimeInputs = [ pkgs.aws-signing-helper ];
-                  text = ''
-                    exec aws_signing_helper credential-process \
-                      --certificate "$CREDENTIALS_DIRECTORY/aws-certificate" \
-                      --private-key "$CREDENTIALS_DIRECTORY/aws-private-key" \
-                      --trust-anchor-arn ${rolesAnywhere.trust-anchor-arn.value} \
-                      --profile-arn ${rolesAnywhere.profile-arn.value} \
-                      --role-arn arn:aws:iam::${rolesAnywhere.account-id.value}:role/${machineName}-${name}
-                  '';
-                };
-              in
               {
                 options = {
                   policyStatements = mkOption {
@@ -125,7 +126,7 @@
                       Anywhere. Point AWS_SHARED_CREDENTIALS_FILE at it.
                     '';
                     default = (pkgs.formats.ini { }).generate "aws-${name}-credentials" {
-                      default.credential_process = getExe signer;
+                      default.credential_process = "${getExe signer} arn:aws:iam::${rolesAnywhere.account-id.value}:role/${machineName}-${name}";
                     };
                   };
                 };
