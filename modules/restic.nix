@@ -10,6 +10,7 @@
       cfg = config.brew.restic;
       bucket = "collin-backups";
       prefix = "restic";
+      backupUnits = map (name: "restic-backups-${name}") (lib.attrNames config.services.restic.backups);
     in
     {
       options.brew.restic.enable = lib.mkEnableOption "restic";
@@ -207,29 +208,13 @@
             };
           };
 
-        systemd.services =
-          lib.genAttrs
-            (
-              [
-                "restic-backups-projects"
-                "restic-backups-org"
-                "restic-backups-pictures"
-                "restic-backups-documents"
-                "restic-backups-media"
-                "restic-backups-videos"
-              ]
-              ++ lib.optional config.services.monica.enable "restic-backups-monica"
-              ++ lib.optional (
-                config.services.home-assistant.enable || config.services.zigbee2mqtt.enable
-              ) "restic-backups-home-automation"
-            )
-            (_: {
-              environment = {
-                AWS_PROFILE = "default";
-                AWS_REGION = "us-east-1";
-                AWS_SHARED_CREDENTIALS_FILE = config.brew.infra.awsIdentities.restic.credentialsFile;
-              };
-            });
+        systemd.services = lib.genAttrs backupUnits (_: {
+          environment = {
+            AWS_PROFILE = "default";
+            AWS_REGION = "us-east-1";
+            AWS_SHARED_CREDENTIALS_FILE = config.brew.infra.awsIdentities.restic.credentialsFile;
+          };
+        });
 
       };
     };
