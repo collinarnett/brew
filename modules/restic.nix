@@ -80,10 +80,24 @@
               OnCalendar = onCalendar;
               Persistent = true;
             };
+
+            # `forget` applies its policy to every snapshot group it
+            # considers, and every job's groups live in the one repository.
+            # Filtering to the job's own host and paths keeps one job's
+            # policy from pruning another job's snapshots.
+            backup =
+              job:
+              job
+              // {
+                inherit initialize repository passwordFile;
+                pruneOpts =
+                  job.pruneOpts
+                  ++ [ "--host ${config.networking.hostName}" ]
+                  ++ map (path: "--path ${lib.escapeShellArg path}") job.paths;
+              };
           in
           {
-            backups.media = {
-              inherit initialize repository passwordFile;
+            backups.media = backup {
               timerConfig = schedule "*-*-* 00:00:00";
               pruneOpts = [
                 "--keep-last 1"
@@ -93,8 +107,7 @@
               ];
             };
 
-            backups.org = {
-              inherit initialize repository passwordFile;
+            backups.org = backup {
               timerConfig = schedule "*-*-* 00:15:00";
               pruneOpts = [
                 "--keep-last 10"
@@ -105,8 +118,7 @@
             };
 
             # Backup for 'projects' and 'work_projects' directories - Daily
-            backups.projects = {
-              inherit initialize repository passwordFile;
+            backups.projects = backup {
               timerConfig = schedule "*-*-* 00:30:00";
               pruneOpts = [
                 "--keep-daily 7" # Retain daily snapshots for 1 week
@@ -120,8 +132,7 @@
             };
 
             # Backup for 'Pictures' directory - Weekly
-            backups.pictures = {
-              inherit initialize repository passwordFile;
+            backups.pictures = backup {
               timerConfig = schedule "Mon *-*-* 01:00:00";
               pruneOpts = [
                 "--keep-weekly 4" # Retain weekly snapshots for 1 month
@@ -133,8 +144,7 @@
             };
 
             # Backup for 'Documents' directory - Daily
-            backups.documents = {
-              inherit initialize repository passwordFile;
+            backups.documents = backup {
               timerConfig = schedule "*-*-* 00:45:00";
               pruneOpts = [
                 "--keep-daily 7" # Retain daily snapshots for 1 week
@@ -147,8 +157,7 @@
             };
 
             # Monica's nightly database dump (01:20) and its uploaded files.
-            backups.monica = lib.mkIf config.services.monica.enable {
-              inherit initialize repository passwordFile;
+            backups.monica = lib.mkIf config.services.monica.enable (backup {
               timerConfig = schedule "*-*-* 01:30:00";
               pruneOpts = [
                 "--keep-daily 7"
@@ -159,11 +168,10 @@
                 "/persist/save${config.services.mysqlBackup.location}"
                 "/persist/save${config.services.monica.dataDir}"
               ];
-            };
+            });
 
             # SparkyFitness's nightly database dump (01:20) and its uploads.
-            backups.sparkyfitness = lib.mkIf config.services.sparkyfitness.enable {
-              inherit initialize repository passwordFile;
+            backups.sparkyfitness = lib.mkIf config.services.sparkyfitness.enable (backup {
               timerConfig = schedule "*-*-* 01:30:00";
               pruneOpts = [
                 "--keep-daily 7"
@@ -174,14 +182,13 @@
                 "/persist/save${config.services.postgresqlBackup.location}"
                 "/persist/save${config.services.sparkyfitness.stateDir}"
               ];
-            };
+            });
 
             # Home Assistant's registries, automations and dashboards, and
             # Zigbee2MQTT's table of paired devices.
             backups.home-automation =
               lib.mkIf (config.services.home-assistant.enable || config.services.zigbee2mqtt.enable)
-                {
-                  inherit initialize repository passwordFile;
+                (backup {
                   timerConfig = schedule "*-*-* 01:45:00";
                   pruneOpts = [
                     "--keep-daily 7"
@@ -194,11 +201,10 @@
                   # The recorder database is sensor history, and a copy
                   # taken while SQLite is writing it may not open.
                   exclude = [ "home-assistant_v2.db*" ];
-                };
+                });
 
             # Backup for 'Videos' directory - Monthly
-            backups.videos = {
-              inherit initialize repository passwordFile;
+            backups.videos = backup {
               timerConfig = schedule "*-*-01 01:15:00";
               pruneOpts = [
                 "--keep-last 2" # Retain last two snapshots
