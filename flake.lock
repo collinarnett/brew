@@ -1115,15 +1115,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1796770890,
-        "narHash": "sha256-QjnVvEIMPRwjPH5Jvd/cBfGQd2063KnobI4AS/a7deM=",
+        "lastModified": 1796639084,
+        "narHash": "sha256-QWPioiMzNW/v6RN7zaVOf9WqH7mLelYOEY9UZZWe2Rw=",
         "owner": "hgaiser",
         "repo": "moonshine",
-        "rev": "f803a216eb7625bc10f6a72c656b826be37d0a85",
+        "rev": "de6a56f9325d844852a29e0e068a7498799500e7",
         "type": "github"
       },
       "original": {
         "owner": "hgaiser",
+        "ref": "v0.22.0",
         "repo": "moonshine",
         "type": "github"
       }

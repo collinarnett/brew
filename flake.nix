@@ -26,7 +26,9 @@
     # this flake already follows.
     mobile-nixos.url = "github:mobile-nixos/mobile-nixos/development";
     mobile-nixos.flake = false;
-    moonshine.url = "github:hgaiser/moonshine";
+    # Steam does not see the uhid virtual gamepads that the next commit
+    # introduces (hgaiser/moonshine#311).
+    moonshine.url = "github:hgaiser/moonshine/v0.22.0";
     moonshine.inputs.nixpkgs.follows = "nixpkgs";
     import-tree.url = "github:vic/import-tree";
     impermanence.url = "github:nix-community/impermanence";
