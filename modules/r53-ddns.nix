@@ -40,21 +40,6 @@
       };
 
       config = mkIf cfg.enable {
-        # The IAM user behind these credentials may only UPSERT the A
-        # records named in hostnames, so a leak from this machine cannot
-        # touch anything else in the account.
-        clan.core.vars.generators.r53-ddns = {
-          files.environment = { };
-          prompts.environment = {
-            description = ''
-              EnvironmentFile holding AWS_REGION, AWS_ACCESS_KEY_ID and
-              AWS_SECRET_ACCESS_KEY for the Route53 record updater
-            '';
-            type = "multiline";
-            persist = true;
-          };
-        };
-
         # The updater only ever UPSERTs the A record of each hostname.
         brew.infra.awsIdentities.r53-ddns.services = [ "r53-ddns" ];
         brew.infra.awsIdentities.r53-ddns.policyStatements = [

@@ -24,19 +24,6 @@
           };
         };
 
-        # Credentials for the backup bucket alone. The IAM user behind
-        # them can only read and write objects under the restic prefix of
-        # collin-backups, so a leak from a backup job reaches no other
-        # bucket and nothing else in the account.
-        clan.core.vars.generators.restic-aws-credentials = {
-          files.restic-aws-credentials = { };
-          prompts.restic-aws-credentials = {
-            description = "AWS credentials file contents for the restic S3 repository";
-            type = "multiline";
-            persist = true;
-          };
-        };
-
         # restic lists, reads, writes and deletes objects under its prefix.
         brew.infra.awsIdentities.restic.services = backupUnits;
         brew.infra.awsIdentities.restic.policyStatements = [
