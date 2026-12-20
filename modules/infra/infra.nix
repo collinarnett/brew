@@ -132,6 +132,20 @@
                 -out "$out"/ca.crt
             '';
           };
+
+          # Roles Anywhere assigns these when the infra configuration
+          # creates the trust anchor and profile; its apply writes them here
+          # with `clan vars set`.
+          clan.core.vars.generators.infra-aws-roles-anywhere = {
+            share = true;
+            files.account-id.secret = false;
+            files.trust-anchor-arn.secret = false;
+            files.profile-arn.secret = false;
+            script = ''
+              echo "infra-aws-roles-anywhere is written by \`nix run .#infra\`, not generated." >&2
+              exit 1
+            '';
+          };
         })
 
         (mkIf (cfg.awsIdentities != { }) {
@@ -190,6 +204,21 @@
           fi
         '';
       };
+
+      # Writes the identifiers Roles Anywhere assigned into the shared vars
+      # each machine builds its AWS credentials file from.
+      rolesAnywhereVarsWriter = pkgs.writeShellApplication {
+        name = "infra-roles-anywhere-vars";
+        runtimeInputs = [ inputs'.clan-core.packages.default ];
+        text = ''
+          printf '%s' "$ACCOUNT_ID" |
+            clan vars set ${operatorMachine} infra-aws-roles-anywhere/account-id
+          printf '%s' "$TRUST_ANCHOR_ARN" |
+            clan vars set ${operatorMachine} infra-aws-roles-anywhere/trust-anchor-arn
+          printf '%s' "$PROFILE_ARN" |
+            clan vars set ${operatorMachine} infra-aws-roles-anywhere/profile-arn
+        '';
+      };
     in
     {
       terranix.terranixConfigurations.infra = {
@@ -199,7 +228,10 @@
           (import ./_opentofu.nix { inherit stateKeyProvider; })
           (import ./_dns.nix { inherit (self) nixosConfigurations; })
           ./_dmvnix-org.nix
-          (import ./_roles-anywhere.nix { inherit (self) nixosConfigurations; })
+          (import ./_roles-anywhere.nix {
+            inherit (self) nixosConfigurations;
+            inherit rolesAnywhereVarsWriter;
+          })
         ];
       };
     };

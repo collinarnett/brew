@@ -1,4 +1,4 @@
-{ nixosConfigurations }:
+{ nixosConfigurations, rolesAnywhereVarsWriter }:
 { lib, ... }:
 let
   inherit (lib)
@@ -86,6 +86,26 @@ in
     name = "brew";
     enabled = true;
     role_arns = map (identity: ref "aws_iam_role.${identity.roleName}.arn") identities;
+  };
+
+  data.aws_caller_identity.current = { };
+
+  # Machines build their credential_process command from these. Replacing
+  # the resource whenever one changes runs the provisioner again.
+  resource.terraform_data.roles_anywhere_vars = {
+    triggers_replace = [
+      (ref "data.aws_caller_identity.current.account_id")
+      (ref "aws_rolesanywhere_trust_anchor.brew.arn")
+      (ref "aws_rolesanywhere_profile.brew.arn")
+    ];
+    provisioner.local-exec = {
+      command = lib.getExe rolesAnywhereVarsWriter;
+      environment = {
+        ACCOUNT_ID = ref "data.aws_caller_identity.current.account_id";
+        TRUST_ANCHOR_ARN = ref "aws_rolesanywhere_trust_anchor.brew.arn";
+        PROFILE_ARN = ref "aws_rolesanywhere_profile.brew.arn";
+      };
+    };
   };
 
   # Roles Anywhere raises an expiry event 45 days before the CA or a
