@@ -68,13 +68,6 @@
   # 3 GiB of RAM and no swap partition on the device.
   zramSwap.enable = true;
 
-  # clan supplies the machine ID on the kernel command line and renders
-  # /etc/machine-id from the Nix store, so systemd boots with a transient
-  # copy over a read-only file. The commit unit exists to write that copy
-  # back to disk, which can only ever fail here, and the ID is already
-  # stable without it.
-  systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
-
   # ── Hardware ──────────────────────────────────────────────────────
 
   powerManagement.enable = true;

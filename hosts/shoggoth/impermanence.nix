@@ -13,7 +13,6 @@
       # Bluetooth pairings, so the controller reconnects after a reboot.
       "/var/lib/bluetooth"
     ];
-    files = [ "/etc/machine-id" ];
   };
 
   environment.persistence."/persist/save" = {

@@ -80,6 +80,12 @@
 
         # Stable machine-id across reboots (managed by clan vars)
         clan.core.settings.machine-id.enable = true;
+        # clan supplies the machine ID on the kernel command line and renders
+        # /etc/machine-id from the Nix store, so systemd boots with a transient
+        # copy over a read-only file. The commit unit exists to write that copy
+        # back to disk, which can only ever fail here, and the ID is already
+        # stable without it.
+        systemd.suppressedSystemUnits = [ "systemd-machine-id-commit.service" ];
 
         # Ship terminfo (including xterm-ghostty) so SSHing in from ghostty
         # works without unknown-terminal errors on the remote host.
