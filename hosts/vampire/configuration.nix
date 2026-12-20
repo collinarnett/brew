@@ -79,7 +79,6 @@
 
   services.ollama = {
     package = pkgs.ollama-cuda;
-    openFirewall = true;
     host = "0.0.0.0";
     environmentVariables = {
       OLLAMA_CONTEXT_LENGTH = "65536";
@@ -88,6 +87,13 @@
     };
     loadModels = [ "gpt-oss:20b" ];
   };
+  # Ollama has no authentication, so its port opens only on azathoth's NAT
+  # network and on Yggdrasil, not on vampire's home-LAN interface.
+  networking.firewall.interfaces =
+    lib.genAttrs [ "enp2s0" config.services.yggdrasil.settings.IfName ]
+      (_: {
+        allowedTCPPorts = [ config.services.ollama.port ];
+      });
 
   services.moonshine = {
     enable = true;
