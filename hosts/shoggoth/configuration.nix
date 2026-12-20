@@ -446,8 +446,10 @@ in
   # which has no kernel fix. A suspend of 10 seconds, taken while the device
   # plays, restores sound until the device next closes; suspends of 2 to 4
   # seconds, or one taken while the device is closed, leave it silent.
-  # AUD_DP_DIP_STATUS (0x65f20) reads 0x00492482 only while the TV receives
-  # sound.
+  # AUD_DP_DIP_STATUS (0x65f20) reads 0x00492482 while the TV receives sound.
+  # It also reads other values for a moment while sound plays, and a suspend
+  # during playback drops Kodi's stream from Jellyfin and ends the video, so
+  # the guard suspends only after two silent reads 5 seconds apart.
   #
   # After such a suspend PipeWire's TV sink can stop starting: streams stay
   # linked to it in state "init" while the kernel opens the device without
@@ -530,22 +532,31 @@ in
       }
 
       stuck=0
+      silent=0
       while sleep 5; do
         if sink_link_states | grep -qxE 'init|negotiating|allocating|error'; then
           stuck=$((stuck + 1))
         else
           stuck=0
         fi
+        if hdmi_playing && status=$(dip_status) && [ "$status" != "$audible" ]; then
+          echo "AUD_DP_DIP_STATUS reads $status while HDMI plays"
+          silent=$((silent + 1))
+        else
+          silent=0
+        fi
         if (( stuck >= 2 )); then
           stuck=0
+          silent=0
           if may_recover; then
             echo "streams stuck starting on the TV sink; restarting PipeWire and Kodi"
             systemctl --user -M "$user@" restart pipewire pipewire-pulse wireplumber
             systemctl restart cage-tty1
           fi
-        elif hdmi_playing && [ "$(dip_status)" != "$audible" ]; then
+        elif (( silent >= 2 )); then
+          silent=0
           if may_recover; then
-            echo "TV receives silence (AUD_DP_DIP_STATUS $(dip_status)); suspending for 10 s"
+            echo "TV receives silence; suspending for 10 s"
             rtcwake -m mem -s 10
             claim_cec
           fi
