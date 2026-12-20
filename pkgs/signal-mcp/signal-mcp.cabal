@@ -34,7 +34,7 @@ library
                   , SignalMcp.Send
                   , SignalMcp.Store
                   , SignalMcp.Tool
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , async
                   , base64-bytestring
@@ -57,7 +57,7 @@ executable signal-mcp
   main-is:          Main.hs
   hs-source-dirs:   app
   ghc-options:      -threaded
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , mcp-server
                   , signal-mcp
 
@@ -66,7 +66,7 @@ test-suite spec
   type:             exitcode-stdio-1.0
   main-is:          Spec.hs
   hs-source-dirs:   test
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , base64-bytestring
                   , bytestring

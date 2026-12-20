@@ -18,7 +18,7 @@ library
   hs-source-dirs:   src
   exposed-modules:  NutritionMcp
                   , NutritionMcp.Config
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , bytestring
                   , dhall
@@ -33,7 +33,7 @@ executable nutrition-mcp
   main-is:          Main.hs
   hs-source-dirs:   app
   ghc-options:      -threaded
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , nutrition-mcp
                   , openfoodfacts
                   , mcp-server
@@ -43,7 +43,7 @@ test-suite spec
   type:             exitcode-stdio-1.0
   main-is:          Spec.hs
   hs-source-dirs:   test
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , filepath
                   , nutrition-mcp
                   , openfoodfacts

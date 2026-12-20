@@ -16,7 +16,7 @@ library
   import:           opts
   hs-source-dirs:   src
   exposed-modules:  OpenFoodFacts
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , bytestring
                   , http-client
@@ -30,7 +30,7 @@ test-suite tests
   type:             exitcode-stdio-1.0
   main-is:          Main.hs
   hs-source-dirs:   test
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , openfoodfacts
                   , tasty

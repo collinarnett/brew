@@ -15,7 +15,7 @@ library
   import:           opts
   hs-source-dirs:   src
   exposed-modules:  ClanMcp
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , aeson
                   , mcp-server
                   , process
@@ -27,6 +27,6 @@ executable clan-mcp
   main-is:          Main.hs
   hs-source-dirs:   app
   ghc-options:      -threaded
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , clan-mcp
                   , mcp-server

@@ -26,14 +26,14 @@ library
                   , ProtonMailMcp.Config
                   , ProtonMailMcp.Imap
                   , ProtonMailMcp.Message
-  build-depends:    base >= 4.17 && < 5
-                  , HaskellNet >= 0.6 && < 0.7
+  build-depends:    base
+                  , HaskellNet
                   , aeson
                   , attoparsec
                   , bytestring
                   , case-insensitive
                   , containers
-                  , crypton-connection >= 0.4 && < 0.5
+                  , crypton-connection
                   , crypton-x509
                   , crypton-x509-store
                   , crypton-x509-validation
@@ -43,18 +43,18 @@ library
                   , lens
                   , mcp-server
                   , network
-                  , purebred-email >= 0.7 && < 0.8
+                  , purebred-email
                   , tagsoup
                   , text
                   , time
-                  , tls >= 2.1 && < 2.5
+                  , tls
 
 executable proton-mail-mcp
   import:           opts
   main-is:          Main.hs
   hs-source-dirs:   app
   ghc-options:      -threaded
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , mcp-server
                   , proton-mail-mcp
 
@@ -63,7 +63,7 @@ test-suite spec
   type:             exitcode-stdio-1.0
   main-is:          Spec.hs
   hs-source-dirs:   test
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , bytestring
                   , hedgehog
                   , proton-mail-mcp
@@ -81,7 +81,7 @@ test-suite integration
   main-is:          Integration.hs
   hs-source-dirs:   test
   ghc-options:      -threaded
-  build-depends:    base >= 4.17 && < 5
+  build-depends:    base
                   , bytestring
                   , crypton-x509-store
                   , directory
