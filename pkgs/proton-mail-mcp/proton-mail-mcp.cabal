@@ -47,7 +47,7 @@ library
                   , tagsoup
                   , text
                   , time
-                  , tls >= 2.1 && < 2.2
+                  , tls >= 2.1 && < 2.5
 
 executable proton-mail-mcp
   import:           opts
