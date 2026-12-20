@@ -1865,16 +1865,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1786988077,
-        "narHash": "sha256-zZhr9CaxMQvRs1ENtHRo0nUOWcc7IeV2LQRu2Xp/oRY=",
-        "ref": "refs/tags/v0.8.0",
-        "rev": "705b34fbe5db424fe9a66a58d5fbd92a8725d2a0",
-        "revCount": 25,
+        "lastModified": 1797784835,
+        "narHash": "sha256-VHEWqfjImsYY5CfMYdOqqNhfjF6UiALGBfEqYHNtu14=",
+        "ref": "refs/tags/v0.8.1",
+        "rev": "6b488b0a69a3a73b234576caff370a25cf8bb2ae",
+        "revCount": 28,
         "type": "git",
         "url": "https://garden.trexd.dev/z3PyS59SMW9PRoyz8MSpG2gXiPnq1.git"
       },
       "original": {
-        "ref": "refs/tags/v0.8.0",
+        "ref": "refs/tags/v0.8.1",
         "type": "git",
         "url": "https://garden.trexd.dev/z3PyS59SMW9PRoyz8MSpG2gXiPnq1.git"
       }
