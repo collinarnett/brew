@@ -169,7 +169,7 @@
     vim
     podman-compose
     git
-    nvtopPackages.nvidia
+    nvtop
   ];
 
   # ── System ────────────────────────────────────────────────────────
