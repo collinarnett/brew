@@ -55,10 +55,8 @@
           };
         };
 
-        # The updater only ever UPSERTs the A record of each hostname. It
-        # runs as a DynamicUser, so its key arrives through LoadCredential.
+        # The updater only ever UPSERTs the A record of each hostname.
         brew.infra.awsIdentities.r53-ddns.services = [ "r53-ddns" ];
-        brew.infra.awsIdentities.r53-ddns.loadCredential = true;
         brew.infra.awsIdentities.r53-ddns.policyStatements = [
           {
             Effect = "Allow";

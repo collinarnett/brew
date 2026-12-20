@@ -41,7 +41,7 @@
         {
           dependencies = [ "infra-aws-ca" ];
           files."cert.pem".secret = false;
-          files."key.pem".owner = cfg.awsIdentities.${name}.owner;
+          files."key.pem" = { };
           validation = {
             inherit commonName;
             period = cfg.certificatePeriod;
@@ -79,22 +79,23 @@
           default = { };
           type = types.attrsOf (
             types.submodule (
-              { name, config, ... }:
+              { name, ... }:
               let
-                certificateFiles = generators."infra-aws-${name}".files;
                 rolesAnywhere = generators.infra-aws-roles-anywhere.files;
-                # The SDKs run credential_process through `sh -c`, which
-                # expands the credentials directory of whichever service runs it.
-                certificate =
-                  if config.loadCredential then
-                    ''"$CREDENTIALS_DIRECTORY/aws-certificate"''
-                  else
-                    certificateFiles."cert.pem".path;
-                privateKey =
-                  if config.loadCredential then
-                    ''"$CREDENTIALS_DIRECTORY/aws-private-key"''
-                  else
-                    certificateFiles."key.pem".path;
+                # Runs inside one of the identity's services, which systemd
+                # hands the certificate and key as credentials.
+                signer = pkgs.writeShellApplication {
+                  name = "aws-${name}-credentials";
+                  runtimeInputs = [ pkgs.aws-signing-helper ];
+                  text = ''
+                    exec aws_signing_helper credential-process \
+                      --certificate "$CREDENTIALS_DIRECTORY/aws-certificate" \
+                      --private-key "$CREDENTIALS_DIRECTORY/aws-private-key" \
+                      --trust-anchor-arn ${rolesAnywhere.trust-anchor-arn.value} \
+                      --profile-arn ${rolesAnywhere.profile-arn.value} \
+                      --role-arn arn:aws:iam::${rolesAnywhere.account-id.value}:role/${machineName}-${name}
+                  '';
+                };
               in
               {
                 options = {
@@ -103,31 +104,15 @@
                     description = "IAM policy statements granted to the role this identity assumes.";
                   };
 
-                  owner = mkOption {
-                    type = types.str;
-                    default = "root";
-                    description = "User that reads the private key at its deployed path.";
-                  };
-
                   services = mkOption {
                     type = types.listOf types.str;
                     default = [ ];
                     example = [ "r53-ddns" ];
                     description = ''
-                      Systemd services that authenticate as this identity. The
-                      AWS SDKs run credential_process through `sh -c`, so each
-                      gets bash on its PATH.
-                    '';
-                  };
-
-                  loadCredential = mkOption {
-                    type = types.bool;
-                    default = false;
-                    description = ''
-                      Whether the services receive the certificate and private
-                      key through LoadCredential instead of reading the key at
-                      its deployed path. A service with DynamicUser has no fixed
-                      user to own the key, so it needs this.
+                      Systemd services that authenticate as this identity.
+                      Each receives the certificate and private key through
+                      LoadCredential, and gets bash on its PATH because the AWS
+                      SDKs run credential_process through `sh -c`.
                     '';
                   };
 
@@ -139,10 +124,9 @@
                       obtains this identity's role session from Roles
                       Anywhere. Point AWS_SHARED_CREDENTIALS_FILE at it.
                     '';
-                    default = pkgs.writeText "aws-${name}-credentials" ''
-                      [default]
-                      credential_process = ${getExe pkgs.aws-signing-helper} credential-process --certificate ${certificate} --private-key ${privateKey} --trust-anchor-arn ${rolesAnywhere.trust-anchor-arn.value} --profile-arn ${rolesAnywhere.profile-arn.value} --role-arn arn:aws:iam::${rolesAnywhere.account-id.value}:role/${machineName}-${name}
-                    '';
+                    default = (pkgs.formats.ini { }).generate "aws-${name}-credentials" {
+                      default.credential_process = getExe signer;
+                    };
                   };
                 };
               }
@@ -232,7 +216,7 @@
               name: identity:
               genAttrs identity.services (_: {
                 path = [ pkgs.bash ];
-                serviceConfig.LoadCredential = mkIf identity.loadCredential [
+                serviceConfig.LoadCredential = [
                   "aws-certificate:${generators."infra-aws-${name}".files."cert.pem".path}"
                   "aws-private-key:${generators."infra-aws-${name}".files."key.pem".path}"
                 ];

@@ -234,7 +234,6 @@
         # set, writes the challenge and waits on the change. Writes are
         # limited to _acme-challenge TXT records under this domain, so the
         # role cannot redirect a hostname.
-        brew.infra.awsIdentities.acme.owner = "acme";
         # The nixpkgs acme module runs lego for each certificate in
         # acme-order-renew-<cert>.service.
         brew.infra.awsIdentities.acme.services = map (cert: "acme-order-renew-${cert}") (
