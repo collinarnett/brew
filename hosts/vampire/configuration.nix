@@ -24,6 +24,10 @@
 
   # Enable SysRq for emergency recovery
   boot.kernel.sysctl."kernel.sysrq" = 1;
+  # Moonshine sizes its video socket's send buffer to hold eight frames, so a
+  # keyframe burst queues in the kernel instead of being dropped; the kernel
+  # caps the request at wmem_max. Eight 4K frames at 500 Mb/s fit in 16 MiB.
+  boot.kernel.sysctl."net.core.wmem_max" = 16 * 1024 * 1024;
 
   # ── Boot ──────────────────────────────────────────────────────────
 
@@ -98,8 +102,10 @@
   services.moonshine = {
     enable = true;
     user = "collin";
-    # vampire sits behind libvirt NAT on azathoth, so clients reach it over
-    # yggdrasil, whose interface already drops traffic from non-clan peers.
+    # Clients on the home LAN reach vampire through its macvtap interface on
+    # azathoth's wired port, which carries the stream as plain UDP. Clients
+    # elsewhere reach it over Yggdrasil, whose interface drops traffic from
+    # non-clan peers.
     openFirewall = true;
     settings = {
       name = "vampire";
