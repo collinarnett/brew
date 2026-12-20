@@ -69,7 +69,6 @@ in
         };
 
         home.packages = [
-          pkgs.radicle-tui
           pkgs-radicle-desktop.radicle-desktop
         ];
 
