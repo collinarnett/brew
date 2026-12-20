@@ -42,6 +42,11 @@
     nix-topology.inputs.nixpkgs.follows = "nixpkgs";
     sparkyfitness.url = "github:CodeWithCJ/SparkyFitness/v1.11.0";
     sparkyfitness.inputs.nixpkgs.follows = "nixpkgs";
+    terranix.url = "github:terranix/terranix";
+    terranix.inputs.nixpkgs.follows = "nixpkgs";
+    terranix.inputs.flake-parts.follows = "flake-parts";
+    terranix.inputs.import-tree.follows = "import-tree";
+    terranix.inputs.systems.follows = "clan-core/systems";
     # Its own haskell.nix package set, which tweag-tricorder.cachix.org and
     # cache.iog.io serve prebuilt; following this nixpkgs would rebuild GHC.
     tricorder.url = "github:tweag/tricorder";

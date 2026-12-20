@@ -52,3 +52,10 @@ flycheck_*.el
 .claude/
 .hie/
 dist-newstyle/
+
+# OpenTofu working directory of the infra terranix configuration. The
+# encrypted terraform.tfstate is committed; everything else is regenerated.
+/infra/.terraform/
+/infra/.terraform.lock.hcl
+/infra/config.tf.json
+/infra/*.tfstate.backup

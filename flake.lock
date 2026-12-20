@@ -1650,6 +1650,7 @@
         "nixpkgs-prometheus": "nixpkgs-prometheus",
         "nixpkgs-radicle-desktop": "nixpkgs-radicle-desktop",
         "sparkyfitness": "sparkyfitness",
+        "terranix": "terranix",
         "toenail": "toenail",
         "tricorder": "tricorder",
         "walmart": "walmart"
@@ -1787,6 +1788,36 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "terranix": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "import-tree": [
+          "import-tree"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "systems": [
+          "clan-core",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797701801,
+        "narHash": "sha256-Rw5RJBWdYlVCcIcjBF0+Y0pQ6V1ojRReGmNiKjqC87o=",
+        "owner": "terranix",
+        "repo": "terranix",
+        "rev": "c2430134d3d754ac0da3ff745c25d2cb3d037ccb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "terranix",
+        "repo": "terranix",
         "type": "github"
       }
     },
