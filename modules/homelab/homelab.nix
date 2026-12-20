@@ -229,6 +229,40 @@
             persist = true;
           };
         };
+
+        # lego's route53 provider finds the zone by name, reads the record
+        # set, writes the challenge and waits on the change. Writes are
+        # limited to _acme-challenge TXT records under this domain, so the
+        # role cannot redirect a hostname.
+        brew.infra.awsIdentities.acme.policyStatements = [
+          {
+            Effect = "Allow";
+            Action = "route53:ListHostedZonesByName";
+            Resource = "*";
+          }
+          {
+            Effect = "Allow";
+            Action = "route53:GetChange";
+            Resource = "arn:aws:route53:::change/*";
+          }
+          {
+            Effect = "Allow";
+            Action = "route53:ListResourceRecordSets";
+            Resource = "arn:aws:route53:::hostedzone/*";
+          }
+          {
+            Effect = "Allow";
+            Action = "route53:ChangeResourceRecordSets";
+            Resource = "arn:aws:route53:::hostedzone/*";
+            Condition = {
+              "ForAllValues:StringLike"."route53:ChangeResourceRecordSetsNormalizedRecordNames" = [
+                "_acme-challenge.${cfg.domain}"
+                "_acme-challenge.*.${cfg.domain}"
+              ];
+              "ForAllValues:StringEquals"."route53:ChangeResourceRecordSetsRecordTypes" = [ "TXT" ];
+            };
+          }
+        ];
       };
     };
 }

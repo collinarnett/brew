@@ -8,6 +8,8 @@
     }:
     let
       cfg = config.brew.restic;
+      bucket = "collin-backups";
+      prefix = "restic";
     in
     {
       options.brew.restic.enable = lib.mkEnableOption "restic";
@@ -34,10 +36,37 @@
           };
         };
 
+        # restic lists, reads, writes and deletes objects under its prefix.
+        brew.infra.awsIdentities.restic.policyStatements = [
+          {
+            Effect = "Allow";
+            Action = "s3:GetBucketLocation";
+            Resource = "arn:aws:s3:::${bucket}";
+          }
+          {
+            Effect = "Allow";
+            Action = "s3:ListBucket";
+            Resource = "arn:aws:s3:::${bucket}";
+            Condition.StringLike."s3:prefix" = [
+              prefix
+              "${prefix}/*"
+            ];
+          }
+          {
+            Effect = "Allow";
+            Action = [
+              "s3:GetObject"
+              "s3:PutObject"
+              "s3:DeleteObject"
+            ];
+            Resource = "arn:aws:s3:::${bucket}/${prefix}/*";
+          }
+        ];
+
         services.restic =
           let
             initialize = true;
-            repository = "s3:s3.us-east-1.amazonaws.com/collin-backups/restic";
+            repository = "s3:s3.us-east-1.amazonaws.com/${bucket}/${prefix}";
             passwordFile = config.clan.core.vars.generators.restic_s3_password.files.restic_s3_password.path;
 
             # Every job writes to the one repository above. A backup takes a

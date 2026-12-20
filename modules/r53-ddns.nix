@@ -55,6 +55,22 @@
           };
         };
 
+        # The updater only ever UPSERTs the A record of each hostname.
+        brew.infra.awsIdentities.r53-ddns.policyStatements = [
+          {
+            Effect = "Allow";
+            Action = "route53:ChangeResourceRecordSets";
+            Resource = "arn:aws:route53:::hostedzone/${cfg.zoneId}";
+            Condition."ForAllValues:StringEquals" = {
+              "route53:ChangeResourceRecordSetsNormalizedRecordNames" = map (
+                hostname: "${hostname}.${cfg.domain}"
+              ) cfg.hostnames;
+              "route53:ChangeResourceRecordSetsRecordTypes" = [ "A" ];
+              "route53:ChangeResourceRecordSetsActions" = [ "UPSERT" ];
+            };
+          }
+        ];
+
         services.r53-ddns = {
           enable = true;
           inherit (cfg) domain;

@@ -14,28 +14,138 @@
       ...
     }:
     let
-      inherit (lib) mkIf mkEnableOption;
+      inherit (lib)
+        mapAttrs'
+        mkEnableOption
+        mkIf
+        mkMerge
+        mkOption
+        nameValuePair
+        types
+        ;
       cfg = config.brew.infra;
-    in
-    {
-      options.brew.infra.enable = mkEnableOption ''
-        the shared vars the infra OpenTofu configuration reads. They are
-        generated on the operator's machine and never deployed, so any one
-        machine can declare them
-      '';
 
-      config = mkIf cfg.enable {
-        # OpenTofu derives the state encryption key from this passphrase.
-        # Losing it makes infra/terraform.tfstate unreadable.
-        clan.core.vars.generators.infra-state = {
-          share = true;
-          files.passphrase.deploy = false;
+      # Roles Anywhere accepts an end-entity certificate only if it is
+      # X.509v3, not a CA, signed with SHA-256 or stronger, and carries the
+      # digitalSignature key usage.
+      identityCertificate =
+        name:
+        let
+          commonName = "${config.clan.core.settings.machine.name}-${name}";
+        in
+        {
+          dependencies = [ "infra-aws-ca" ];
+          files."cert.pem".secret = false;
+          files."key.pem" = { };
+          validation = {
+            inherit commonName;
+            period = cfg.certificatePeriod;
+          };
           runtimeInputs = [ pkgs.openssl ];
           script = ''
-            openssl rand -base64 48 > "$out"/passphrase
+            openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
+              -out "$out"/key.pem
+            openssl req -new -key "$out"/key.pem -subj "/CN=${commonName}" \
+              -out request.csr
+            printf '%s\n' \
+              'basicConstraints = critical, CA:FALSE' \
+              'keyUsage = critical, digitalSignature' \
+              'extendedKeyUsage = clientAuth' \
+              'subjectKeyIdentifier = hash' \
+              'authorityKeyIdentifier = keyid' \
+              > extensions.cnf
+            openssl x509 -req -in request.csr \
+              -CA "$in"/infra-aws-ca/ca.crt -CAkey "$in"/infra-aws-ca/ca.key \
+              -set_serial "0x$(openssl rand -hex 16)" -days 396 -sha256 \
+              -extfile extensions.cnf -out "$out"/cert.pem
+          '';
+        };
+    in
+    {
+      options.brew.infra = {
+        enable = mkEnableOption ''
+          the shared vars the infra OpenTofu configuration reads: the state
+          passphrase and the Roles Anywhere CA. They are generated on the
+          operator's machine and never deployed, so any one machine can
+          declare them
+        '';
+
+        awsIdentities = mkOption {
+          default = { };
+          type = types.attrsOf (
+            types.submodule {
+              options.policyStatements = mkOption {
+                type = types.nonEmptyListOf (types.attrsOf types.anything);
+                description = "IAM policy statements granted to the role this identity assumes.";
+              };
+            }
+          );
+          description = ''
+            AWS identities this machine holds through IAM Roles Anywhere.
+            Each gets a client certificate with the subject
+            `<machine>-<name>`, and the infra configuration creates a role of
+            the same name that only that subject can assume.
+          '';
+        };
+
+        certificatePeriod = mkOption {
+          type = types.str;
+          example = "2027";
+          description = ''
+            Issuance period of this machine's Roles Anywhere certificates,
+            which are valid for 396 days. Changing it reissues every one of
+            them on the next `clan vars generate`. Roles Anywhere emails a
+            warning 45 days before a certificate expires.
           '';
         };
       };
+
+      config = mkMerge [
+        (mkIf cfg.enable {
+          # OpenTofu derives the state encryption key from this passphrase.
+          # Losing it makes infra/terraform.tfstate unreadable.
+          clan.core.vars.generators.infra-state = {
+            share = true;
+            files.passphrase.deploy = false;
+            runtimeInputs = [ pkgs.openssl ];
+            script = ''
+              openssl rand -base64 48 > "$out"/passphrase
+            '';
+          };
+
+          # The trust anchor for every Roles Anywhere identity. Replacing
+          # it reissues no certificates by itself; each identity has to be
+          # regenerated against the new key.
+          clan.core.vars.generators.infra-aws-ca = {
+            share = true;
+            files."ca.key".deploy = false;
+            files."ca.crt".secret = false;
+            runtimeInputs = [ pkgs.openssl ];
+            script = ''
+              openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 \
+                -out "$out"/ca.key
+              openssl req -x509 -new -key "$out"/ca.key -sha256 -days 3650 \
+                -subj "/CN=brew Roles Anywhere CA" \
+                -addext "basicConstraints = critical, CA:TRUE, pathlen:0" \
+                -addext "keyUsage = critical, keyCertSign, cRLSign" \
+                -addext "subjectKeyIdentifier = hash" \
+                -out "$out"/ca.crt
+            '';
+          };
+        })
+
+        (mkIf (cfg.awsIdentities != { }) {
+          assertions = [
+            {
+              assertion = cfg.enable;
+              message = "brew.infra.awsIdentities needs brew.infra.enable on the same machine, which declares the CA that signs them.";
+            }
+          ];
+          clan.core.vars.generators = mapAttrs' (
+            name: _: nameValuePair "infra-aws-${name}" (identityCertificate name)
+          ) cfg.awsIdentities;
+        })
+      ];
     };
 
   perSystem =
@@ -89,6 +199,7 @@
           (import ./_opentofu.nix { inherit stateKeyProvider; })
           (import ./_dns.nix { inherit (self) nixosConfigurations; })
           ./_dmvnix-org.nix
+          (import ./_roles-anywhere.nix { inherit (self) nixosConfigurations; })
         ];
       };
     };

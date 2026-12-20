@@ -42,7 +42,10 @@
     ];
 
     claude-code.enable = true;
-    infra.enable = true;
+    infra = {
+      enable = true;
+      certificatePeriod = "2027";
+    };
     # Publishes the WAN address so the phone can peer directly with this
     # machine's yggdrasil listener instead of relaying through a public
     # peer. The Verizon lease survives most reboots but not long outages.
