@@ -723,11 +723,21 @@ in
     # Moonlight it downloads. The add-on reads the game list and box art from
     # Moonlight's config and cache under this HOME. Kodi's idle timer is held
     # for as long as Moonlight runs.
+    #
+    # Streams run at the TV's native 4K60, so the TV does not rescale them.
+    # 150 Mb/s is the most Moonlight offers without its experimental unlock.
+    # HEVC is the best codec vampire's RTX 3090 encodes. Frame pacing holds
+    # back frames that arrive early, which only works with V-sync on. These
+    # flags apply to the one stream and are not saved to Moonlight's config.
     home.file.".kodi/userdata/addon_data/plugin.program.moonlight-qt/bootstrap_moonlight-qt.local.sh".text =
       ''
         export HOME="$ADDON_PROFILE_PATH/moonlight-home"
         ${lib.getExe holdKodiScreensaver} true
         trap '${lib.getExe holdKodiScreensaver} false' EXIT
+        if [ "$1" = stream ]; then
+          set -- "$@" --resolution 3840x2160 --fps 60 --bitrate 150000 \
+            --video-codec HEVC --vsync --frame-pacing
+        fi
         ${config.security.wrapperDir}/moonlight "$@"
       '';
 
