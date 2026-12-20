@@ -38,6 +38,7 @@
         };
 
         # restic lists, reads, writes and deletes objects under its prefix.
+        brew.infra.awsIdentities.restic.services = backupUnits;
         brew.infra.awsIdentities.restic.policyStatements = [
           {
             Effect = "Allow";

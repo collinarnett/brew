@@ -235,6 +235,11 @@
         # limited to _acme-challenge TXT records under this domain, so the
         # role cannot redirect a hostname.
         brew.infra.awsIdentities.acme.owner = "acme";
+        # The nixpkgs acme module runs lego for each certificate in
+        # acme-order-renew-<cert>.service.
+        brew.infra.awsIdentities.acme.services = map (cert: "acme-order-renew-${cert}") (
+          lib.attrNames (lib.filterAttrs (_: cert: cert.dnsProvider == "route53") config.security.acme.certs)
+        );
         brew.infra.awsIdentities.acme.policyStatements = [
           {
             Effect = "Allow";

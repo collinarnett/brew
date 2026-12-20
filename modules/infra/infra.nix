@@ -15,9 +15,10 @@
     }:
     let
       inherit (lib)
-        filterAttrs
+        genAttrs
         getExe
         mapAttrs'
+        mapAttrsToList
         mkEnableOption
         mkIf
         mkMerge
@@ -82,17 +83,18 @@
               let
                 certificateFiles = generators."infra-aws-${name}".files;
                 rolesAnywhere = generators.infra-aws-roles-anywhere.files;
-                credentialsDirectory = "/run/credentials/${config.systemdService}.service";
+                # The SDKs run credential_process through `sh -c`, which
+                # expands the credentials directory of whichever service runs it.
                 certificate =
-                  if config.systemdService == null then
-                    certificateFiles."cert.pem".path
+                  if config.loadCredential then
+                    ''"$CREDENTIALS_DIRECTORY/aws-certificate"''
                   else
-                    "${credentialsDirectory}/aws-certificate";
+                    certificateFiles."cert.pem".path;
                 privateKey =
-                  if config.systemdService == null then
-                    certificateFiles."key.pem".path
+                  if config.loadCredential then
+                    ''"$CREDENTIALS_DIRECTORY/aws-private-key"''
                   else
-                    "${credentialsDirectory}/aws-private-key";
+                    certificateFiles."key.pem".path;
               in
               {
                 options = {
@@ -107,14 +109,25 @@
                     description = "User that reads the private key at its deployed path.";
                   };
 
-                  systemdService = mkOption {
-                    type = types.nullOr types.str;
-                    default = null;
-                    example = "r53-ddns";
+                  services = mkOption {
+                    type = types.listOf types.str;
+                    default = [ ];
+                    example = [ "r53-ddns" ];
                     description = ''
-                      Service that receives the certificate and private key
-                      through LoadCredential. A service with DynamicUser has no
-                      fixed user to own the key, so it needs this.
+                      Systemd services that authenticate as this identity. The
+                      AWS SDKs run credential_process through `sh -c`, so each
+                      gets bash on its PATH.
+                    '';
+                  };
+
+                  loadCredential = mkOption {
+                    type = types.bool;
+                    default = false;
+                    description = ''
+                      Whether the services receive the certificate and private
+                      key through LoadCredential instead of reading the key at
+                      its deployed path. A service with DynamicUser has no fixed
+                      user to own the key, so it needs this.
                     '';
                   };
 
@@ -214,15 +227,18 @@
             name: _: nameValuePair "infra-aws-${name}" (identityCertificate name)
           ) cfg.awsIdentities;
 
-          systemd.services = mapAttrs' (
-            name: identity:
-            nameValuePair identity.systemdService {
-              serviceConfig.LoadCredential = [
-                "aws-certificate:${generators."infra-aws-${name}".files."cert.pem".path}"
-                "aws-private-key:${generators."infra-aws-${name}".files."key.pem".path}"
-              ];
-            }
-          ) (filterAttrs (_: identity: identity.systemdService != null) cfg.awsIdentities);
+          systemd.services = mkMerge (
+            mapAttrsToList (
+              name: identity:
+              genAttrs identity.services (_: {
+                path = [ pkgs.bash ];
+                serviceConfig.LoadCredential = mkIf identity.loadCredential [
+                  "aws-certificate:${generators."infra-aws-${name}".files."cert.pem".path}"
+                  "aws-private-key:${generators."infra-aws-${name}".files."key.pem".path}"
+                ];
+              })
+            ) cfg.awsIdentities
+          );
         })
       ];
     };
