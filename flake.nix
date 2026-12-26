@@ -101,6 +101,12 @@
 
         clan = {
           meta.name = "brew";
+          # clan tries networks from the highest priority down, and
+          # p2p-ssh-iroh exports 3000 against yggdrasil's 2000. Ranking iroh
+          # below yggdrasil keeps deploys and `clan ssh` on the mesh and
+          # leaves the experimental dumbpipe tunnel as the fallback the iroh
+          # instance below describes.
+          exports."clan-core/p2p-ssh-iroh:iroh::".networking.priority = inputs.nixpkgs.lib.mkForce 1000;
           inventory.instances = {
             sshd-brew = {
               module = {
