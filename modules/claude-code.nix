@@ -421,6 +421,9 @@
               "Bash(nix develop:*)"
               "Bash(tricorder status:*)"
               "Bash(tricorder test suites:*)"
+              # tricorder before 1.0, which projects that pin their own
+              # tricorder input still run.
+              "Bash(tricorder test-results:*)"
               "Bash(tricorder source:*)"
               "Bash(tricorder log:*)"
               "Bash(tricorder eval-comments:*)"
