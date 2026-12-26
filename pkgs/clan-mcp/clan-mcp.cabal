@@ -22,6 +22,18 @@ library
                   , text
                   , vector
 
+test-suite spec
+  import:           opts
+  type:             exitcode-stdio-1.0
+  main-is:          Spec.hs
+  hs-source-dirs:   test
+  build-depends:    base
+                  , clan-mcp
+                  , hedgehog
+                  , tasty
+                  , tasty-hedgehog
+                  , text
+
 executable clan-mcp
   import:           opts
   main-is:          Main.hs

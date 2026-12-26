@@ -7,6 +7,10 @@ module ClanMcp
   , loadCommands
   , listTools
   , callTool
+  , summarizeNarration
+  , narrationTailLines
+  , narrationErrorLines
+  , narrationLineChars
   ) where
 
 import Control.Concurrent (forkIO)
@@ -104,8 +108,12 @@ callTool cmds session toolN args =
     [] -> pure $ Left $ UnknownTool toolN
     (cmd : _) -> do
       let cliArgs = map T.unpack (path cmd) <> concatMap (toCli cmd) args
-      (code, combined) <- runClanStreaming session cliArgs
-      let body = combined <> case code of
+      (code, stdoutLines, stderrLines) <- runClanStreaming session cliArgs
+      let narration = summarizeNarration stderrLines
+          body =
+            T.unlines stdoutLines
+              <> (if null narration then "" else "\n" <> T.unlines narration)
+              <> case code of
             ExitSuccess -> ""
             ExitFailure n -> "\n[exit code " <> T.pack (show n) <> "]"
       pure $ Right $ case code of
@@ -114,13 +122,14 @@ callTool cmds session toolN args =
 
 -- | Invoke @clan@ with the given argv while streaming each stdout/stderr line
 -- to the client as a @notifications/message@ via the session's 'sendLog'. The
--- accumulated text is returned for the final 'ToolResult'; clients that want
--- to react mid-run (spinners, progress UIs) can do so from the log stream.
+-- accumulated lines of each stream are returned for the final 'ToolResult';
+-- clients that want to react mid-run (spinners, progress UIs) can do so from
+-- the log stream.
 --
 -- stdout lines go out at 'LogInfo', stderr at 'LogWarning' — nixos-rebuild and
 -- most other clan-internal subprocesses write their progress narration to
 -- stderr, so that's where the interesting output shows up.
-runClanStreaming :: McpSession IO -> [String] -> IO (ExitCode, Text)
+runClanStreaming :: McpSession IO -> [String] -> IO (ExitCode, [Text], [Text])
 runClanStreaming session cliArgs = do
   (_, Just hOut, Just hErr, ph) <-
     createProcess (proc "clan" cliArgs) { std_out = CreatePipe, std_err = CreatePipe }
@@ -135,9 +144,46 @@ runClanStreaming session cliArgs = do
   takeMVar stderrDone
   stdoutLines <- reverse <$> readIORef stdoutRef
   stderrLines <- reverse <$> readIORef stderrRef
-  let stdoutText = T.unlines stdoutLines
-      stderrText = T.unlines stderrLines
-  pure (code, stdoutText <> if T.null stderrText then "" else "\n" <> stderrText)
+  pure (code, stdoutLines, stderrLines)
+
+-- | The part of clan's stderr that goes into the tool result. clan prints its
+-- answer on stdout and narrates on stderr, and a deploy narrates the whole
+-- @nix build -L@ log. Clients cut an oversized result from the end, which
+-- drops the outcome of the run, so the result keeps every nix @error:@ line
+-- from earlier in the run and the final lines, each clipped to a fixed
+-- width. Every line already reached the client as a log notification.
+summarizeNarration :: [Text] -> [Text]
+summarizeNarration narration
+  | omitted <= 0 = map clip narration
+  | otherwise =
+      map clip earlyErrors
+        <> ["[" <> T.pack (show omitted) <> " earlier lines omitted; every line was streamed as a log notification]"]
+        <> map clip finalLines
+  where
+    (earlier, finalLines) = splitAt (length narration - narrationTailLines) narration
+    earlyErrors = take narrationErrorLines (filter isNixError earlier)
+    omitted = length earlier - length earlyErrors
+    clip line
+      | T.length line > narrationLineChars = T.take narrationLineChars line <> "…"
+      | otherwise = line
+    -- clan tags the lines of a remote command with "[machine] ".
+    isNixError line = "error:" `T.isPrefixOf` untagged
+      where
+        untagged = case T.breakOn "] " line of
+          (tag, rest) | "[" `T.isPrefixOf` tag, not (T.null rest) -> T.drop 2 rest
+          _ -> line
+
+-- | How many final narration lines a tool result keeps.
+narrationTailLines :: Int
+narrationTailLines = 60
+
+-- | How many nix @error:@ lines from before the final lines a result keeps.
+narrationErrorLines :: Int
+narrationErrorLines = 20
+
+-- | The width a narration line is clipped to, before its ellipsis.
+narrationLineChars :: Int
+narrationLineChars = 400
 
 -- | Read a handle line-by-line until EOF, emitting each line as a log
 -- notification and accumulating it into the given 'IORef' (in reverse order —
