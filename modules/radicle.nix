@@ -1,4 +1,4 @@
-{ inputs, ... }:
+{ ... }:
 let
   # Radicle 1.x carries a transport that is neither encrypted nor
   # authenticated
@@ -39,14 +39,6 @@ in
       # vars/per-machine/azathoth/radicle/radicle_key.pub.
       seedNid = "z6MkgH2Be7jdCoDa177oMpLFatqHyLQmc8Hy2zcH1wkNYASd";
       seedAddress = "${seedNid}@azathoth.clan:8776";
-      # radicle-desktop builds against playwright-webkit, which needs libmanette
-      # (nixpkgs#563824); the main nixpkgs pin predates that fix.
-      pkgs-radicle-desktop = import inputs.nixpkgs-radicle-desktop {
-        inherit (pkgs.stdenv.hostPlatform) system;
-        # Only radicle-desktop's test suite evaluates radicle-node from this
-        # nixpkgs; the running node is the main pin's, firewalled to Yggdrasil.
-        config.permittedInsecurePackages = [ insecureRadicleNode ];
-      };
     in
     {
       options.brew.radicle.enable = lib.mkEnableOption "radicle";
@@ -69,7 +61,7 @@ in
         };
 
         home.packages = [
-          pkgs-radicle-desktop.radicle-desktop
+          pkgs.radicle-desktop
         ];
 
         # The node only binds its control socket (node.listen is empty), so it

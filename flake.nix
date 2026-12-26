@@ -13,8 +13,6 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     grocy.url = "github:collinarnett/grocy-haskell";
     grocy.inputs.nixpkgs.follows = "nixpkgs";
-    gpd-duo-nixos-hardware.url = "github:/shymega/nixos-hardware/add-gpd-duo";
-    gpd-duo-nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     hell.url = "github:chrisdone/hell";
     hell.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -26,16 +24,13 @@
     # this flake already follows.
     mobile-nixos.url = "github:mobile-nixos/mobile-nixos/development";
     mobile-nixos.flake = false;
-    # Steam does not see the uhid virtual gamepads that the next commit
-    # introduces (hgaiser/moonshine#311).
-    moonshine.url = "github:hgaiser/moonshine/v0.22.0";
+    moonshine.url = "github:hgaiser/moonshine/v0.23.0";
     moonshine.inputs.nixpkgs.follows = "nixpkgs";
     import-tree.url = "github:vic/import-tree";
     impermanence.url = "github:nix-community/impermanence";
     impermanence.inputs.nixpkgs.follows = "nixpkgs";
     impermanence.inputs.home-manager.follows = "home-manager";
     nixos-anywhere.inputs.nixpkgs.follows = "nixpkgs";
-    nixos-anywhere.inputs.flake-parts.follows = "flake-parts";
     nixos-anywhere.inputs.disko.follows = "clan-core/disko";
     nixos-anywhere.inputs.treefmt-nix.follows = "clan-core/treefmt-nix";
     nixos-anywhere.url = "github:nix-community/nixos-anywhere";
@@ -43,11 +38,10 @@
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nixpkgs-openproject.url = "github:collinarnett/nixpkgs/openproject";
     nixpkgs-prometheus.url = "github:collinarnett/nixpkgs/dcgm-prometheus-exporter";
-    nixpkgs-radicle-desktop.url = "github:nixos/nixpkgs/nixos-unstable";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     nix-topology.url = "github:oddlama/nix-topology";
     nix-topology.inputs.nixpkgs.follows = "nixpkgs";
-    sparkyfitness.url = "github:CodeWithCJ/SparkyFitness/v1.11.0";
+    sparkyfitness.url = "github:CodeWithCJ/SparkyFitness/v1.14.1";
     sparkyfitness.inputs.nixpkgs.follows = "nixpkgs";
     terranix.url = "github:terranix/terranix";
     terranix.inputs.nixpkgs.follows = "nixpkgs";
@@ -75,7 +69,6 @@
       import-tree,
       newt,
       nixos-hardware,
-      gpd-duo-nixos-hardware,
       nixpkgs,
       ...
     }:
@@ -185,7 +178,7 @@
               imports = brewNixosModules ++ [
                 inputs.impermanence.nixosModules.impermanence
                 inputs.nixos-facter-modules.nixosModules.facter
-                "${gpd-duo-nixos-hardware}/gpd/duo"
+                nixos-hardware.nixosModules.gpd-duo
                 ./hosts/ghoul/configuration.nix
                 machineBase
               ];
