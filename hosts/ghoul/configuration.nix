@@ -138,8 +138,6 @@ in
       extraConfig = ''
         for_window [class=".*"] inhibit_idle fullscreen
         for_window [app_id=".*"] inhibit_idle fullscreen
-        bindsym --locked XF86MonBrightnessDown exec "brightnessctl set 2%-"
-        bindsym --locked XF86MonBrightnessUp exec "brightnessctl set +2%"
         bindsym --locked XF86AudioMicMute exec ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
         unbindsym $mod+l
         bindsym $mod+l exec ${pkgs.swaylock}/bin/swaylock
