@@ -36,6 +36,7 @@
     nixos-anywhere.url = "github:nix-community/nixos-anywhere";
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
+    nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     nixpkgs-openproject.url = "github:collinarnett/nixpkgs/openproject";
     nixpkgs-prometheus.url = "github:collinarnett/nixpkgs/dcgm-prometheus-exporter";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
