@@ -11,10 +11,20 @@
       bucket = "collin-backups";
       prefix = "restic";
       backupUnits = map (name: "restic-backups-${name}") (lib.attrNames config.services.restic.backups);
+
+      startTime = job: lib.last (lib.splitString " " job.timerConfig.OnCalendar);
+      jobsByStartTime = lib.groupBy (name: startTime config.services.restic.backups.${name}) (
+        lib.attrNames config.services.restic.backups
+      );
     in
     {
       options.brew.restic.enable = lib.mkEnableOption "restic";
       config = lib.mkIf cfg.enable {
+        assertions = lib.mapAttrsToList (time: jobs: {
+          assertion = lib.length jobs == 1;
+          message = "restic jobs ${lib.concatStringsSep ", " jobs} all start at ${time}. They share one repository, so each needs its own start time.";
+        }) jobsByStartTime;
+
         clan.core.vars.generators.restic_s3_password = {
           files.restic_s3_password = { };
           prompts.restic_s3_password = {
@@ -159,7 +169,7 @@
 
             # SparkyFitness's nightly database dump (01:20) and its uploads.
             backups.sparkyfitness = lib.mkIf config.services.sparkyfitness.enable (backup {
-              timerConfig = schedule "*-*-* 01:30:00";
+              timerConfig = schedule "*-*-* 02:00:00";
               pruneOpts = [
                 "--keep-daily 7"
                 "--keep-weekly 4"
