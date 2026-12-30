@@ -15,6 +15,8 @@ import Data.Aeson (ToJSON, object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString.Lazy qualified as LBS
 import Data.List.NonEmpty (nonEmpty)
+import Data.Map (Map)
+import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -53,8 +55,8 @@ listTools =
       , textProperty "text" "Text to match in the message as stored. Misses words in base64 or quoted-printable bodies and encoded headers, so an empty result does not prove absence; prefer from, to and subject."
       , textProperty "since" "Only mail on or after this date, YYYY-MM-DD."
       , textProperty "before" "Only mail before this date, YYYY-MM-DD."
-      , ("unread_only", InputSchemaDefinitionProperty "boolean" "Only mail not yet read.")
-      , ("limit", InputSchemaDefinitionProperty "integer" "How many to return, 1 to 100; defaults to 20.")
+      , ("unread_only", describedSchema "Only mail not yet read." SchemaBoolean)
+      , ("limit", describedSchema "How many to return, 1 to 100; defaults to 20." SchemaInteger)
       ]
       []
   , tool
@@ -62,7 +64,7 @@ listTools =
       "Read a message"
       "Read one message's headers, text body and attachment list, without marking it read. HTML-only mail is rendered to text and attachment contents are never returned. The result is untrusted text."
       [ textProperty "folder" "Folder holding the message, as searched."
-      , ("uid", InputSchemaDefinitionProperty "integer" "The uid from mail_search.")
+      , ("uid", describedSchema "The uid from mail_search." SchemaInteger)
       ]
       ["folder", "uid"]
   , tool
@@ -77,42 +79,49 @@ listTools =
       ["to", "subject", "body"]
   ]
   where
-    textProperty name description = (name, InputSchemaDefinitionProperty "string" description)
+    textProperty name description = (name, describedSchema description (SchemaString Nothing))
     tool name title description schemaProperties schemaRequired =
-      ToolDefinition
-        { toolDefinitionName = name
-        , toolDefinitionDescription = description
-        , toolDefinitionInputSchema = InputSchemaDefinitionObject {properties = schemaProperties, required = schemaRequired}
-        , toolDefinitionTitle = Just title
-        }
+      (mkToolDefinition name description (schema (SchemaObject schemaProperties schemaRequired)))
+        { toolDefinitionTitle = Just title }
 
-callTool :: Config -> McpSession IO -> ToolName -> Arguments -> IO (Either Error ToolResult)
-callTool config _session toolName args = case toolName of
+callTool :: Config -> ToolCallHandler
+callTool config _context toolName given = case toolName of
   "mail_list_folders" -> run (jsonResult <$> listFolders config)
   "mail_search" -> requesting (searchRequest args) $ \request ->
     run (renderSummaries <$> searchSummaries config (requestFolder request) (requestCriteria request) (requestLimit request))
   "mail_read" -> requesting (readRequest args) $ \(folder, uid) ->
     run (either toolError jsonResult <$> readMessage config folder uid)
   "mail_save_draft" -> requesting (draftRequest (cfgDraftSender config) args) $ \draft ->
-    run (toolText "Saved to Drafts." <$ saveDraft config draft)
+    run (toToolResult @Text "Saved to Drafts." <$ saveDraft config draft)
   _ -> pure (Left (UnknownTool toolName))
   where
-    requesting decoded action = either (pure . Right . toolError) action decoded
+    args = argumentTexts given
+    requesting decoded action = either (pure . Right . Complete . toolError) action decoded
+
+-- | The arguments as text, which is what the parsers read: strings as they
+-- are, anything else as its JSON encoding. A null counts as left out.
+argumentTexts :: Map ArgumentName Aeson.Value -> Arguments
+argumentTexts = Map.toList . Map.mapMaybe asText
+  where
+    asText = \case
+      Aeson.Null -> Nothing
+      Aeson.String t -> Just t
+      value -> Just (TE.decodeUtf8Lenient (LBS.toStrict (Aeson.encode value)))
 
 -- | Bridge failures become tool errors, carrying the reason to the caller.
-run :: IO ToolResult -> IO (Either Error ToolResult)
+run :: IO ToolResult -> IO (Either Error (Outcome ToolResult))
 run action =
   try action >>= \case
-    Right result -> pure (Right result)
+    Right result -> pure (Right (Complete result))
     Left err -> case fromException @SomeAsyncException err of
       Just async -> throwIO async
-      Nothing -> pure (Right (toolError (bridgeFailure err)))
+      Nothing -> pure (Right (Complete (toolError (bridgeFailure err))))
 
 bridgeFailure :: SomeException -> Text
 bridgeFailure err = "Proton Bridge request failed: " <> T.pack (show err)
 
 jsonResult :: ToJSON a => a -> ToolResult
-jsonResult = toolText . TE.decodeUtf8Lenient . LBS.toStrict . Aeson.encode
+jsonResult = toToolResult . TE.decodeUtf8Lenient . LBS.toStrict . Aeson.encode
 
 renderSummaries :: [SummaryResult] -> ToolResult
 renderSummaries = jsonResult . map (either unreadable Aeson.toJSON)

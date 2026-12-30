@@ -76,8 +76,8 @@ withHistory (History path opened) action =
     Nothing -> (\store -> (Just store, store)) <$> openReadOnly path)
     >>= action
 
-callTool :: History -> McpSession IO -> ToolName -> Arguments -> IO (Either Error ToolResult)
-callTool history _session toolName args = case toolName of
+callTool :: History -> ToolCallHandler
+callTool history _context toolName given = case toolName of
   "signal_list_conversations" ->
     reading (limitArgument args) $ \limit -> do
       now <- currentTime
@@ -96,6 +96,7 @@ callTool history _session toolName args = case toolName of
         <$> withHistory history (`findNames` name)
   _ -> pure (Left (UnknownTool toolName))
   where
+    args = argumentTexts given
     reading = run "Reading the Signal history failed: "
     readRequest =
       (,,)

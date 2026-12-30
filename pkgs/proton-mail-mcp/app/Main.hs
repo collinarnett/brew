@@ -21,10 +21,4 @@ main = do
       , serverVersion = "0.1.0.0"
       , serverInstructions = ProtonMailMcp.instructions
       }
-    McpServerHandlers
-      { prompts = Nothing
-      , resources = Nothing
-      , resourceTemplates = Nothing
-      , tools = Just (pure ProtonMailMcp.listTools, ProtonMailMcp.callTool config)
-      , completions = Nothing
-      }
+    noHandlers {tools = Just (\_context -> pure ProtonMailMcp.listTools, ProtonMailMcp.callTool config)}

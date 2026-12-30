@@ -2,7 +2,9 @@ final: prev:
 let
   localHsPkg = hprev: name: hprev.callCabal2nix name ./${name} { };
   localHsPkgNames = [
+    "clan-mcp"
     "openfoodfacts"
+    "nutrition-mcp"
     "proton-mail-mcp"
     "recap-triage"
     "signal-mcp"
@@ -120,9 +122,6 @@ in
       // prev.lib.mapAttrs (
         pkg: release: hprev.callHackageDirect (release // { inherit pkg; }) { }
       ) hackageReleases
-      // prev.lib.genAttrs [ "clan-mcp" "nutrition-mcp" ] (
-        name: hprev.callCabal2nix name ./${name} { mcp-server = hfinal.mcp-server_0_4; }
-      )
       // {
         # The bindings accept exactly the DuckDB they were generated from.
         duckdb-ffi = hprev.callHackageDirect (hackageReleases.duckdb-ffi // { pkg = "duckdb-ffi"; }) {
@@ -142,7 +141,7 @@ in
         }) (hprev.callHackageDirect (hackageReleases.mcp-protocol // { pkg = "mcp-protocol"; }) { });
         # Reads stdin as UTF-8 whatever the locale. Drop the patch once
         # https://github.com/drshade/haskell-mcp/pull/53 is released.
-        mcp-server_0_4 =
+        mcp-server =
           prev.lib.pipe (hprev.callHackageDirect (hackageReleases.mcp-server // { pkg = "mcp-server"; }) { })
             (
               with prev.haskell.lib.compose;
@@ -160,12 +159,6 @@ in
                 (overrideCabal { testFlags = [ "--skip=legacy/initialize" ]; })
               ]
             );
-        mcp-server = hprev.callCabal2nix "mcp-server" (prev.fetchFromGitHub {
-          owner = "collinarnett";
-          repo = "haskell-mcp-server";
-          rev = "b8f08c9241590db7b46637e4c9b854ec77beee93";
-          hash = "sha256-eHqiIzPKkaXW5yQwXr8baGkrEeZ3LfvPWWnM5gmVXbQ=";
-        }) { };
       };
   };
   nutrition-mcp = prev.haskell.lib.compose.justStaticExecutables final.haskellPackages.nutrition-mcp;

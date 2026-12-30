@@ -4,11 +4,15 @@
 module SignalMcp.Send
   ( instructions
   , listTools
+  , Sender
+  , newSender
   , callTool
   , RequestedFile (..)
   , parseOutgoing
   ) where
 
+import Control.Concurrent.Async (async, wait)
+import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Data.Aeson (FromJSON (..), object, withObject, (.:), (.=))
 import Data.Bits (toIntegralSized)
 import Data.ByteString qualified as BS
@@ -42,17 +46,29 @@ listTools =
       "Send a message, as the owner, to a person or group: text, files, or both. Delivery is immediate."
       [ textProperty "conversation" "A conversation id from signal_list_conversations or signal_find."
       , textProperty "message" "The text to send. May be left out when attaching files."
-      , listProperty
+      , attachmentsProperty
           "attachments"
           "Files to attach, each an object {\"filename\": name recipients see, \"base64\": the file's bytes in standard base64}. Up to 100 MB each."
       ]
       ["conversation"]
   ]
 
-callTool :: DaemonSettings -> Store -> McpSession IO -> ToolName -> Arguments -> IO (Either Error ToolResult)
-callTool settings store _session toolName args = case toolName of
+-- | Delivers messages one at a time, so messages requested together go out
+-- in the order they were asked for.
+data Sender = Sender DaemonSettings Store (MVar ())
+
+newSender :: DaemonSettings -> Store -> IO Sender
+newSender settings store = Sender settings store <$> newMVar ()
+
+-- | Runs the action to its end even when the caller is cancelled, so a
+-- message that reached signal-cli is always recorded.
+uncancelled :: IO a -> IO a
+uncancelled action = async action >>= wait
+
+callTool :: Sender -> ToolCallHandler
+callTool (Sender settings store turn) _context toolName given = case toolName of
   "signal_send" ->
-    run "Sending through signal-cli failed: " sendRequest $ \(conversation, outgoing) -> do
+    run "Sending through signal-cli failed: " sendRequest $ \(conversation, outgoing) -> uncancelled $ withMVar turn $ \() -> do
       sentAt <- withDaemon (daemonSocket settings) $ \conn -> do
         identity <- resolveIdentity conn (daemonAccount settings)
         timer <- disappearingTimer conn (identityAccount identity) (target conversation)
@@ -62,6 +78,7 @@ callTool settings store _session toolName args = case toolName of
       pure (jsonResult (object ["sent_at" .= renderTime sentAt, "conversation" .= renderConversation conversation]))
   _ -> pure (Left (UnknownTool toolName))
   where
+    args = argumentTexts given
     sendRequest = do
       conversation <- requiredArgument "conversation" parseConversation args
       message <- optionalArgument "message" Right args

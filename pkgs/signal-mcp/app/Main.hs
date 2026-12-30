@@ -31,10 +31,11 @@ main = do
     Serve -> do
       history <- Read.historyAt (cfgDatabase config)
       store <- openWritable (cfgDatabase config)
+      sender <- Send.newSender (cfgDaemon config) store
       let sendTools = map toolDefinitionName Send.listTools
-          callTool session toolName
-            | toolName `elem` sendTools = Send.callTool (cfgDaemon config) store session toolName
-            | otherwise = Read.callTool history session toolName
+          callTool context toolName
+            | toolName `elem` sendTools = Send.callTool sender context toolName
+            | otherwise = Read.callTool history context toolName
       serve (Read.instructions <> " " <> Send.instructions) (Read.listTools <> Send.listTools) callTool
     Ingest -> openWritable (cfgDatabase config) >>= ingest (cfgDaemon config)
     ImportDesktop desktopDir -> do
@@ -52,10 +53,4 @@ main = do
     serve serverInstructions toolList handler =
       runMcpServerStdio
         McpServerInfo {serverName = "signal", serverVersion = "0.1.0.0", serverInstructions = serverInstructions}
-        McpServerHandlers
-          { prompts = Nothing
-          , resources = Nothing
-          , resourceTemplates = Nothing
-          , tools = Just (pure toolList, handler)
-          , completions = Nothing
-          }
+        noHandlers {tools = Just (\_context -> pure toolList, handler)}

@@ -240,8 +240,8 @@
               self.nixosConfigurations.kadath.config.mobile.outputs.u-boot.boot-partition;
             devShells.default =
               let
-                # The overlay defines the local packages and the mcp-server
-                # fork; building the shell from it keeps cabal compiling
+                # The overlay defines the local packages and the patched
+                # mcp-server; building the shell from it keeps cabal compiling
                 # against the same dependency versions the machines deploy.
                 brewPkgs = (pkgs.extend (import ./overlays inputs)).extend (import ./pkgs/all-packages.nix);
                 localPkgs = [
