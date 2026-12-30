@@ -37,6 +37,10 @@
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
+    # DuckDB 2 for dataframe-sql, from NixOS/nixpkgs#579495. Only that one
+    # package expression is read. Drop once nixpkgs ships duckdb 2.
+    nixpkgs-duckdb.url = "github:TimQuelch/nixpkgs/85e73b5f186ac95af367d3b54045c8919dd2d6ef";
+    nixpkgs-duckdb.flake = false;
     nixpkgs-openproject.url = "github:collinarnett/nixpkgs/openproject";
     nixpkgs-prometheus.url = "github:collinarnett/nixpkgs/dcgm-prometheus-exporter";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -241,7 +245,7 @@
                 # The overlay defines the local packages and the mcp-server
                 # fork; building the shell from it keeps cabal compiling
                 # against the same dependency versions the machines deploy.
-                brewPkgs = pkgs.extend (import ./pkgs/all-packages.nix);
+                brewPkgs = (pkgs.extend (import ./overlays inputs)).extend (import ./pkgs/all-packages.nix);
                 localPkgs = [
                   "clan-mcp"
                   "openfoodfacts"

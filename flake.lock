@@ -1539,6 +1539,23 @@
         "type": "github"
       }
     },
+    "nixpkgs-duckdb": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795589206,
+        "narHash": "sha256-gMdx6VqtRFed6Y9AqTS+Qe0oic7TGs0Oz0IHAUndOOo=",
+        "owner": "TimQuelch",
+        "repo": "nixpkgs",
+        "rev": "85e73b5f186ac95af367d3b54045c8919dd2d6ef",
+        "type": "github"
+      },
+      "original": {
+        "owner": "TimQuelch",
+        "repo": "nixpkgs",
+        "rev": "85e73b5f186ac95af367d3b54045c8919dd2d6ef",
+        "type": "github"
+      }
+    },
     "nixpkgs-lib": {
       "locked": {
         "lastModified": 1795928076,
@@ -1736,6 +1753,7 @@
         "nixos-facter-modules": "nixos-facter-modules",
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-duckdb": "nixpkgs-duckdb",
         "nixpkgs-openproject": "nixpkgs-openproject",
         "nixpkgs-prometheus": "nixpkgs-prometheus",
         "sparkyfitness": "sparkyfitness",

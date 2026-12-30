@@ -8,6 +8,50 @@ let
     "proton-mail-mcp"
     "signal-mcp"
   ];
+  # dataframe-sql and the releases it needs that nixpkgs does not carry yet.
+  # Drop each once nixpkgs has that version or later.
+  hackageReleases = {
+    adbc = {
+      ver = "0.1.0.0";
+      sha256 = "sha256-hPZa9Jje7iHq1EzfKkjpTR9U+EwcLf3Y/FZXoNEHmnQ=";
+    };
+    adbc-drivers = {
+      ver = "0.1.0.0";
+      sha256 = "sha256-iN7R3XejLYw6aUurcOBNxHaPgOyiErUQgP59V7otp2s=";
+    };
+    dataframe-arrow-bridge = {
+      ver = "1.3.0.0";
+      sha256 = "sha256-Ojm3K5W6sDC+ZYf2GwJArvOSUZLVrv579kKyW4oVZng=";
+    };
+    dataframe-core = {
+      ver = "2.9.0.0";
+      sha256 = "sha256-80+JeB3T6LGUgnT8sci0F1caxmtg9dcT0rZ7KGoujuo=";
+    };
+    dataframe-operations = {
+      ver = "2.9.0.0";
+      sha256 = "sha256-SNa67Kux7O46shIA5+2FTGo+xgrvTIoz9bWhoDD+Sb0=";
+    };
+    dataframe-parsing = {
+      ver = "2.4.0.0";
+      sha256 = "sha256-APRDc1i82uXK5gx2t3dAy/m3mORIw7LZ0dqGTEOHGoU=";
+    };
+    dataframe-sql = {
+      ver = "0.1.0.0";
+      sha256 = "sha256-+yNoirMX6qZYwEdEeTj66jK4bjQKYT44XcwIlC2sAnk=";
+    };
+    duckdb-ffi = {
+      ver = "2.0.1.0";
+      sha256 = "sha256-eNnY0VMHvxhGGuO1BNlKNCmtKa83MWaSAC/3QL0QXCY=";
+    };
+    hegg = {
+      ver = "0.7.0.0";
+      sha256 = "sha256-y8DtEtCROmVEA1Hrcg4eC10jSZMiXRidYnBhFacnInE=";
+    };
+    hs-bindgen-runtime = {
+      ver = "1.0.0.0";
+      sha256 = "sha256-BO80rhqLSrgm0zYU6tiJb6E5XjAXuQd2G/k6lTTNJ6o=";
+    };
+  };
 in
 {
   appgate-sdp = prev.callPackage ./appgate-sdp.nix { }; # fixes RPATH/LD_LIBRARY_PATH over upstream
@@ -67,7 +111,14 @@ in
     overrides =
       hfinal: hprev:
       prev.lib.genAttrs localHsPkgNames (localHsPkg hprev)
+      // prev.lib.mapAttrs (
+        pkg: release: hprev.callHackageDirect (release // { inherit pkg; }) { }
+      ) hackageReleases
       // {
+        # The bindings accept exactly the DuckDB they were generated from.
+        duckdb-ffi = hprev.callHackageDirect (hackageReleases.duckdb-ffi // { pkg = "duckdb-ffi"; }) {
+          duckdb = final.duckdb_2;
+        };
         proton-mail-mcp = prev.haskell.lib.compose.addTestToolDepends (with prev; [
           dovecot
           openssl
