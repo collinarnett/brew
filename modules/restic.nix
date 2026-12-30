@@ -126,6 +126,12 @@
                 "/persist/save/home/collin/projects"
                 "/persist/save/home/collin/work_projects"
               ];
+              # This directory nests copies of itself until the path is too
+              # long to open, and restic exits with an error, skipping
+              # `forget`, when it cannot read a path.
+              exclude = [
+                "/persist/save/home/collin/work_projects/clan/clan-llm-stash/experiments/clan-agents/outputs/20260227_160246/checkpoints/phase_1/workspace/checkpoints"
+              ];
             };
 
             # Backup for 'Pictures' directory - Weekly
