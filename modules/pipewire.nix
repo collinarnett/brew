@@ -19,12 +19,15 @@
           pulse.enable = true;
           socketActivation = true;
           wireplumber.extraConfig."10-bluez" = {
-            "monitor.bluez.properties" = {
-              "bluez5.auto-connect" = [
-                "a2dp_sink"
-                "a2dp_source"
-              ];
-            };
+            "monitor.bluez.rules" = [
+              {
+                matches = [ { "device.name" = "~bluez_card.*"; } ];
+                actions.update-props."bluez5.auto-connect" = [
+                  "a2dp_sink"
+                  "a2dp_source"
+                ];
+              }
+            ];
           };
         };
         environment.systemPackages = with pkgs; [
