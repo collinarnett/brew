@@ -1,0 +1,14 @@
+Offer VK_EXT_image_drm_format_modifier on GFX6-8 only when the kernel
+supports modifiers for those chips, which is the check radeonsi makes.
+
+--- a/src/amd/vulkan/radv_physical_device.c
++++ b/src/amd/vulkan/radv_physical_device.c
+@@ -877,7 +877,7 @@
+ #ifdef RADV_USE_WSI_PLATFORM
+       .EXT_image_compression_control_swapchain = radv_compression_control_enabled(pdev),
+ #endif
+-      .EXT_image_drm_format_modifier = true,
++      .EXT_image_drm_format_modifier = pdev->info.gfx_level >= GFX9 || pdev->info.kernel_has_modifiers,
+       .EXT_image_robustness = true,
+       .EXT_image_sliced_view_of_3d = pdev->info.gfx_level >= GFX10,
+       .EXT_image_view_min_lod = true,

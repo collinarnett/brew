@@ -228,7 +228,19 @@
 
   # ── Hardware ──────────────────────────────────────────────────────
 
-  hardware.graphics.enable = true;
+  hardware.graphics = {
+    enable = true;
+    # The display card is GFX8, whose DRM format modifiers need Linux 7.3.
+    # RADV offers them on any kernel while radeonsi checks, so waypipe
+    # proposes buffers Firefox cannot allocate and its window stays black.
+    # The patch gives RADV the same check; drop it once the kernel is 7.3 or
+    # Mesa makes the check itself.
+    package = pkgs.mesa.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [
+        ../../overlays/patches/mesa-radv-modifiers-need-kernel-support.patch
+      ];
+    });
+  };
 
   # ── Users ─────────────────────────────────────────────────────────
 
