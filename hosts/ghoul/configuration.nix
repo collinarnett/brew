@@ -258,7 +258,8 @@ in
     loader = {
       systemd-boot = {
         enable = true;
-        configurationLimit = 30;
+        # Each kernel and initrd pair takes about 80M of the 500M ESP.
+        configurationLimit = 5;
       };
       efi.canTouchEfiVariables = true;
     };
