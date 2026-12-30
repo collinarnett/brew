@@ -1,0 +1,57 @@
+cabal-version:   3.0
+name:            recap-triage
+version:         0.1.0.0
+synopsis:        One TSV row per Claude Code or Codex session active in a time window
+license:         MIT
+build-type:      Simple
+
+common opts
+  default-language: GHC2021
+  default-extensions: DerivingStrategies DuplicateRecordFields NoFieldSelectors OverloadedRecordDot
+                      OverloadedStrings StrictData
+  ghc-options:      -Wall -Wcompat -Wincomplete-record-updates
+                    -Wincomplete-uni-patterns -Wpartial-fields
+                    -Wmissing-export-lists -Wmissing-deriving-strategies
+                    -Wredundant-constraints -Wunused-packages
+
+library
+  import:           opts
+  hs-source-dirs:   src
+  exposed-modules:  RecapTriage
+                  , RecapTriage.Query
+  build-depends:    base
+                  , dataframe-core
+                  , dataframe-sql
+                  , text
+                  , time
+
+executable recap-triage
+  import:           opts
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  ghc-options:      -threaded
+  build-depends:    base
+                  , bytestring
+                  , directory
+                  , filepath
+                  , recap-triage
+                  , text
+                  , typed-process
+
+test-suite spec
+  import:           opts
+  type:             exitcode-stdio-1.0
+  ghc-options:      -threaded
+  main-is:          Spec.hs
+  hs-source-dirs:   test
+  build-depends:    base
+                  , aeson
+                  , bytestring
+                  , filepath
+                  , hedgehog
+                  , recap-triage
+                  , tasty
+                  , tasty-hedgehog
+                  , temporary
+                  , text
+                  , time

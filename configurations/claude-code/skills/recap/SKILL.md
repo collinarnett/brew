@@ -63,7 +63,7 @@ Emits one TSV row per session with in-range content. Columns:
 source  cwd  first_ts  last_ts  records  user_turns  preview  path
 ```
 
-`recap-triage` handles all the plumbing: globs `~/.claude/projects/*/*.jsonl`, finds every `.codex/sessions` root under `$HOME`, runs one duckdb query per schema, and emits per-file aggregates. One invocation replaces the old find+jq loops.
+`recap-triage` handles all the plumbing: globs `~/.claude/projects/*/*.jsonl`, finds every `.codex/sessions` root under `$HOME`, and emits per-file aggregates. Rows it could read are always printed; an unreadable log is named on stderr and the exit status is 1.
 
 ### 4. Drop trivial sessions
 

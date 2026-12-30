@@ -6,6 +6,7 @@ let
     "openfoodfacts"
     "nutrition-mcp"
     "proton-mail-mcp"
+    "recap-triage"
     "signal-mcp"
   ];
   # dataframe-sql and the releases it needs that nixpkgs does not carry yet.
@@ -89,7 +90,6 @@ in
   gpt-oss-20b-heretic-ara-v4 = prev.callPackage ./gpt-oss-20b-heretic-ara-v4 { };
   iommu-groups = prev.callPackage ./iommu-groups.nix { };
   mcp-conformance = prev.callPackage ./mcp-conformance { };
-  recap-triage = prev.callPackage ./recap-triage { };
   tangaria = prev.callPackage ./tangaria { };
   widevine-firefox = prev.callPackage ./widevine-firefox.nix { };
   # A program's Dhall config file rendered from a Nix value. The schema is
@@ -133,6 +133,16 @@ in
   };
   nutrition-mcp = prev.haskell.lib.compose.justStaticExecutables final.haskellPackages.nutrition-mcp;
   proton-mail-mcp = prev.haskell.lib.compose.justStaticExecutables final.haskellPackages.proton-mail-mcp;
+  recap-triage =
+    let
+      exe = prev.haskell.lib.compose.justStaticExecutables final.haskellPackages.recap-triage;
+    in
+    exe.overrideAttrs (old: {
+      nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ prev.makeWrapper ];
+      postFixup = (old.postFixup or "") + ''
+        wrapProgram $out/bin/recap-triage --prefix PATH : ${prev.lib.makeBinPath [ prev.findutils ]}
+      '';
+    });
   signal-mcp =
     let
       exe = prev.haskell.lib.compose.justStaticExecutables final.haskellPackages.signal-mcp;

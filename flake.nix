@@ -13,8 +13,6 @@
     flake-parts.url = "github:hercules-ci/flake-parts";
     grocy.url = "github:collinarnett/grocy-haskell";
     grocy.inputs.nixpkgs.follows = "nixpkgs";
-    hell.url = "github:chrisdone/hell";
-    hell.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
     home-manager.url = "github:nix-community/home-manager";
     mcp-servers-nix.url = "github:natsukium/mcp-servers-nix";
@@ -251,6 +249,7 @@
                   "openfoodfacts"
                   "nutrition-mcp"
                   "proton-mail-mcp"
+                  "recap-triage"
                   "signal-mcp"
                 ];
               in

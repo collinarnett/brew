@@ -1,6 +1,5 @@
 inputs: final: prev: {
   clan-cli = inputs.clan-core.packages.${prev.stdenv.hostPlatform.system}.clan-cli;
-  hell = inputs.hell.packages.${prev.stdenv.hostPlatform.system}.default;
   # Beside nixpkgs' duckdb, so its dependents keep their cached builds.
   duckdb_2 = final.callPackage "${inputs.nixpkgs-duckdb}/pkgs/by-name/du/duckdb/package.nix" { };
   tricorder = inputs.tricorder.packages.${prev.stdenv.hostPlatform.system}.tricorder;
