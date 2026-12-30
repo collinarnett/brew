@@ -7,27 +7,29 @@ module ClanMcp
   , loadCommands
   , listTools
   , callTool
+  , cliArguments
   , summarizeNarration
   , narrationTailLines
   , narrationErrorLines
   , narrationLineChars
   ) where
 
-import Control.Concurrent (forkIO)
-import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
-import Control.Exception (finally)
-import Control.Monad (unless)
-import Data.Aeson (FromJSON (..), Value (..), eitherDecodeFileStrict, withObject, (.:), (.:?), (.!=))
-import Data.Aeson qualified as Aeson
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Control.Concurrent.Async (concurrently)
+import Control.Concurrent.MVar (modifyMVar_, newMVar)
+import Data.Aeson (FromJSON (..), Value (..), decodeStrict, eitherDecodeFileStrict, encode, withObject, (.:), (.:?), (.!=))
+import Data.ByteString.Char8 qualified as BS
+import Data.ByteString.Lazy qualified as LBS
+import Data.Foldable (find, toList)
+import Data.List (partition)
+import Data.Map (Map)
+import Data.Map qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Data.Vector qualified as V
 import MCP.Server.Types
 import System.Exit (ExitCode (..))
-import System.IO (Handle, hGetLine, hIsEOF)
-import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, waitForProcess)
+import System.IO (Handle, hIsEOF)
+import System.Process (CreateProcess (..), StdStream (..), proc, waitForProcess, withCreateProcess)
 
 data ClanCommand = ClanCommand
   { path :: [Text]
@@ -77,38 +79,33 @@ listTools :: [ClanCommand] -> [ToolDefinition]
 listTools = map toToolDef
   where
     toToolDef cmd =
-      ToolDefinition
-        { toolDefinitionName = toolName cmd
-        , toolDefinitionDescription = description cmd <> "\n\n" <> helpText cmd
-        , toolDefinitionInputSchema = InputSchemaDefinitionObject
-            { properties = map toProperty (filter (not . isCommonFlag) (arguments cmd))
-            , MCP.Server.Types.required = [ClanMcp.name a | a <- arguments cmd, ClanMcp.required a]
-            }
-        , toolDefinitionTitle = Just ("clan " <> T.intercalate " " (path cmd))
-        }
+      (mkToolDefinition (toolName cmd) (description cmd <> "\n\n" <> helpText cmd) (inputSchema cmd))
+        { toolDefinitionTitle = Just ("clan " <> T.intercalate " " (path cmd)) }
+
+    inputSchema cmd =
+      schema $ SchemaObject
+        (map toProperty (filter (not . isCommonFlag) (arguments cmd)))
+        [name a | a <- arguments cmd, required a]
 
     toProperty ClanArgument{..} =
       ( name
-      , InputSchemaDefinitionProperty
-          { propertyType = case (argType, array) of
-              ("boolean", _) -> "boolean"
-              ("integer", _) -> "integer"
-              ("number", _) -> "number"
-              (_, True) -> "array"
-              _ -> "string"
-          , propertyDescription = help
-          }
+      , describedSchema help $ case (argType, array) of
+          ("boolean", _) -> SchemaBoolean
+          ("integer", _) -> SchemaInteger
+          ("number", _) -> SchemaNumber
+          (_, True) -> SchemaArray (schema (SchemaString Nothing))
+          _ -> SchemaString Nothing
       )
 
-    isCommonFlag a = ClanMcp.name a `elem` ["debug", "option"]
+    isCommonFlag a = name a `elem` ["debug", "option"]
 
-callTool :: [ClanCommand] -> McpSession IO -> ToolName -> [(ArgumentName, ArgumentValue)] -> IO (Either Error ToolResult)
-callTool cmds session toolN args =
-  case filter (\c -> toolName c == toolN) cmds of
-    [] -> pure $ Left $ UnknownTool toolN
-    (cmd : _) -> do
-      let cliArgs = map T.unpack (path cmd) <> concatMap (toCli cmd) args
-      (code, stdoutLines, stderrLines) <- runClanStreaming session cliArgs
+callTool :: [ClanCommand] -> ToolCallHandler
+callTool cmds context toolN given =
+  case find ((== toolN) . toolName) cmds of
+    Nothing -> pure $ Left $ UnknownTool toolN
+    Just cmd -> do
+      reportLine <- lineReporter context
+      (code, stdoutLines, stderrLines) <- runClan reportLine (cliArguments cmd given)
       let narration = summarizeNarration stderrLines
           body =
             T.unlines stdoutLines
@@ -116,48 +113,45 @@ callTool cmds session toolN args =
               <> case code of
             ExitSuccess -> ""
             ExitFailure n -> "\n[exit code " <> T.pack (show n) <> "]"
-      pure $ Right $ case code of
-        ExitSuccess -> toolText body
+      pure $ Right $ Complete $ case code of
+        ExitSuccess -> toToolResult body
         ExitFailure _ -> toolError body
 
--- | Invoke @clan@ with the given argv while streaming each stdout/stderr line
--- to the client as a @notifications/message@ via the session's 'sendLog'. The
--- accumulated lines of each stream are returned for the final 'ToolResult';
--- clients that want to react mid-run (spinners, progress UIs) can do so from
--- the log stream.
---
--- stdout lines go out at 'LogInfo', stderr at 'LogWarning' — nixos-rebuild and
--- most other clan-internal subprocesses write their progress narration to
--- stderr, so that's where the interesting output shows up.
-runClanStreaming :: McpSession IO -> [String] -> IO (ExitCode, [Text], [Text])
-runClanStreaming session cliArgs = do
-  (_, Just hOut, Just hErr, ph) <-
-    createProcess (proc "clan" cliArgs) { std_out = CreatePipe, std_err = CreatePipe }
-  stdoutRef <- newIORef []
-  stderrRef <- newIORef []
-  stdoutDone <- newEmptyMVar
-  stderrDone <- newEmptyMVar
-  _ <- forkIO (drainHandle session LogInfo "clan.stdout" hOut stdoutRef `finally` putMVar stdoutDone ())
-  _ <- forkIO (drainHandle session LogWarning "clan.stderr" hErr stderrRef `finally` putMVar stderrDone ())
-  code <- waitForProcess ph
-  takeMVar stdoutDone
-  takeMVar stderrDone
-  stdoutLines <- reverse <$> readIORef stdoutRef
-  stderrLines <- reverse <$> readIORef stderrRef
-  pure (code, stdoutLines, stderrLines)
+-- | Sends each line to the client as a progress message, counting lines. The
+-- protocol wants the count to rise with every message, so the lock covers
+-- sending as well as counting.
+lineReporter :: ClientContext -> IO (Text -> IO ())
+lineReporter context = do
+  sent <- newMVar 0
+  pure $ \line -> modifyMVar_ sent $ \n -> do
+    reportProgress context (n + 1) Nothing (Just line)
+    pure (n + 1)
+
+-- | Run @clan@ with the given argv, reporting each line of stdout and stderr
+-- as it arrives and returning both streams. Cancelling the call terminates
+-- the process.
+runClan :: (Text -> IO ()) -> [Text] -> IO (ExitCode, [Text], [Text])
+runClan reportLine argv =
+  withCreateProcess (proc "clan" (map T.unpack argv)) { std_out = CreatePipe, std_err = CreatePipe } $
+    \_ stdoutPipe stderrPipe process -> case (stdoutPipe, stderrPipe) of
+      (Just hOut, Just hErr) -> do
+        (stdoutLines, stderrLines) <- concurrently (drainHandle reportLine hOut) (drainHandle reportLine hErr)
+        code <- waitForProcess process
+        pure (code, stdoutLines, stderrLines)
+      _ -> fail "clan was started without output pipes"
 
 -- | The part of clan's stderr that goes into the tool result. clan prints its
 -- answer on stdout and narrates on stderr, and a deploy narrates the whole
 -- @nix build -L@ log. Clients cut an oversized result from the end, which
 -- drops the outcome of the run, so the result keeps every nix @error:@ line
 -- from earlier in the run and the final lines, each clipped to a fixed
--- width. Every line already reached the client as a log notification.
+-- width.
 summarizeNarration :: [Text] -> [Text]
 summarizeNarration narration
   | omitted <= 0 = map clip narration
   | otherwise =
       map clip earlyErrors
-        <> ["[" <> T.pack (show omitted) <> " earlier lines omitted; every line was streamed as a log notification]"]
+        <> ["[" <> T.pack (show omitted) <> " earlier lines omitted]"]
         <> map clip finalLines
   where
     (earlier, finalLines) = splitAt (length narration - narrationTailLines) narration
@@ -185,42 +179,48 @@ narrationErrorLines = 20
 narrationLineChars :: Int
 narrationLineChars = 400
 
--- | Read a handle line-by-line until EOF, emitting each line as a log
--- notification and accumulating it into the given 'IORef' (in reverse order —
--- the caller reverses once on exit).
-drainHandle :: McpSession IO -> LogLevel -> Text -> Handle -> IORef [Text] -> IO ()
-drainHandle session level logger h ref = loop
+-- | Read a handle to its end, passing each line on as it arrives.
+drainHandle :: (Text -> IO ()) -> Handle -> IO [Text]
+drainHandle reportLine h = go []
   where
-    loop = do
+    go reversed = do
       eof <- hIsEOF h
-      unless eof $ do
-        line <- hGetLine h
-        let t = T.pack line
-        sendLog session level (Just logger) (Aeson.String t)
-        atomicModifyIORef' ref (\acc -> (t : acc, ()))
-        loop
+      if eof
+        then pure (reverse reversed)
+        else do
+          line <- TE.decodeUtf8Lenient <$> BS.hGetLine h
+          reportLine line
+          go (line : reversed)
 
-toCli :: ClanCommand -> (ArgumentName, ArgumentValue) -> [String]
-toCli cmd (argName, argVal) =
-  case filter (\a -> ClanMcp.name a == argName) (arguments cmd) of
-    [] -> []
-    (ClanArgument{..} : _)
-      | argType == "boolean" -> [T.unpack (pickFlag flags) | argVal == "true"]
-      | array, positional -> map T.unpack (parseArray argVal)
-      | array -> T.unpack (pickFlag flags) : map T.unpack (parseArray argVal)
-      | positional -> [T.unpack argVal]
-      | otherwise -> [T.unpack (pickFlag flags), T.unpack argVal]
+-- | The argv for a command. clan reads positional arguments by position, so
+-- they come first, in the order the command declares them. Options that take
+-- several values come last, because @clan ssh --remote-command@ absorbs every
+-- word after it.
+cliArguments :: ClanCommand -> Map ArgumentName Value -> [Text]
+cliArguments cmd given = path cmd <> concatMap render (positionals <> singleOptions <> listOptions)
+  where
+    (positionals, options) = partition positional (arguments cmd)
+    (listOptions, singleOptions) = partition array options
+    render argument = maybe [] (argumentWords argument) (Map.lookup (name argument) given)
 
-parseArray :: Text -> [Text]
-parseArray t =
-  case Aeson.decodeStrict (TE.encodeUtf8 t) of
-    Just (Array v) -> [s | String s <- V.toList v]
-    _ ->
-      -- Handle Haskell Show format from mcp-server's jsonValueToText fallback,
-      -- which produces e.g. Array [String "cmd",String "arg"] instead of JSON
-      let parts = drop 1 (T.splitOn "String \"" t)
-          strings = map (T.takeWhile (/= '"')) parts
-      in if null strings then [t] else strings
+argumentWords :: ClanArgument -> Value -> [Text]
+argumentWords _ Null = []
+argumentWords ClanArgument{..} value
+  | argType == "boolean" = [pickFlag flags | scalarText value == "true"]
+  | positional = values
+  | otherwise = pickFlag flags : values
+  where
+    values = if array then listTexts value else [scalarText value]
+
+-- | Clients sometimes send a list as the text of a JSON array.
+listTexts :: Value -> [Text]
+listTexts (Array items) = map scalarText (toList items)
+listTexts (String t) | Just items <- decodeStrict (TE.encodeUtf8 t) = items
+listTexts value = [scalarText value]
+
+scalarText :: Value -> Text
+scalarText (String t) = t
+scalarText value = TE.decodeUtf8Lenient (LBS.toStrict (encode value))
 
 pickFlag :: [Text] -> Text
 pickFlag fs = case filter ("--" `T.isPrefixOf`) fs of

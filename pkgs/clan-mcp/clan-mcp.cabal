@@ -17,10 +17,12 @@ library
   exposed-modules:  ClanMcp
   build-depends:    base
                   , aeson
+                  , async
+                  , bytestring
+                  , containers
                   , mcp-server
                   , process
                   , text
-                  , vector
 
 test-suite spec
   import:           opts
@@ -28,11 +30,14 @@ test-suite spec
   main-is:          Spec.hs
   hs-source-dirs:   test
   build-depends:    base
+                  , aeson
                   , clan-mcp
+                  , containers
                   , hedgehog
                   , tasty
                   , tasty-hedgehog
                   , text
+                  , vector
 
 executable clan-mcp
   import:           opts

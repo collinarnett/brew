@@ -2,7 +2,6 @@ final: prev:
 let
   localHsPkg = hprev: name: hprev.callCabal2nix name ./${name} { };
   localHsPkgNames = [
-    "clan-mcp"
     "openfoodfacts"
     "proton-mail-mcp"
     "recap-triage"
@@ -121,6 +120,9 @@ in
       // prev.lib.mapAttrs (
         pkg: release: hprev.callHackageDirect (release // { inherit pkg; }) { }
       ) hackageReleases
+      // prev.lib.genAttrs [ "clan-mcp" "nutrition-mcp" ] (
+        name: hprev.callCabal2nix name ./${name} { mcp-server = hfinal.mcp-server_0_4; }
+      )
       // {
         # The bindings accept exactly the DuckDB they were generated from.
         duckdb-ffi = hprev.callHackageDirect (hackageReleases.duckdb-ffi // { pkg = "duckdb-ffi"; }) {
@@ -158,9 +160,6 @@ in
                 (overrideCabal { testFlags = [ "--skip=legacy/initialize" ]; })
               ]
             );
-        nutrition-mcp = hprev.callCabal2nix "nutrition-mcp" ./nutrition-mcp {
-          mcp-server = hfinal.mcp-server_0_4;
-        };
         mcp-server = hprev.callCabal2nix "mcp-server" (prev.fetchFromGitHub {
           owner = "collinarnett";
           repo = "haskell-mcp-server";

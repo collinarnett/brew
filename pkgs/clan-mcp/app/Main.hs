@@ -2,6 +2,7 @@ module Main (main) where
 
 import MCP.Server
   ( HttpConfig (..)
+  , defaultHttpConfig
   , runMcpServerHttpWithConfig
   , runMcpServerStdio
   )
@@ -39,23 +40,17 @@ main = do
         , serverVersion = "0.1.0"
         , serverInstructions = "MCP server exposing the clan CLI. Each tool corresponds to a clan subcommand."
         }
-      handlers = McpServerHandlers
-        { prompts = Nothing
-        , resources = Nothing
-        , resourceTemplates = Nothing
-        , tools = Just (pure (listTools commands), callTool commands)
-        , completions = Nothing
-        }
+      handlers = noHandlers { tools = Just (\_context -> pure (listTools commands), callTool commands) }
 
   case transport of
     Stdio -> runMcpServerStdio info handlers
     Http port ->
       runMcpServerHttpWithConfig
-        HttpConfig
+        defaultHttpConfig
           { httpPort = port
-          , httpHost = "localhost"
-          , httpEndpoint = "/mcp"
-          , httpVerbose = False
+            -- Browsers attach an Origin to these requests and MCP clients do
+            -- not, so an empty list keeps web pages from calling the server.
+          , httpAllowedOrigins = Just []
           }
         info
         handlers

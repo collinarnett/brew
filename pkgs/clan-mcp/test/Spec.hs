@@ -1,7 +1,10 @@
 module Main (main) where
 
+import Data.Aeson (Value (..))
+import Data.Map qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Vector qualified as V
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
@@ -12,7 +15,56 @@ import ClanMcp
 
 main :: IO ()
 main =
-  defaultMain $
+  defaultMain (testGroup "clan-mcp" [cliArgumentsTests, summarizeNarrationTests])
+
+cliArgumentsTests :: TestTree
+cliArgumentsTests =
+    testGroup
+      "cliArguments"
+      [ testProperty "positionals come first in declared order, and list options last" $ property $ do
+          positionals <- forAllWith (show . map name) (map (`argument` Positional) <$> Gen.shuffle ["machine", "name", "provider"])
+          singles <- forAllWith (show . map name) (map (`argument` SingleOption) <$> Gen.subsequence ["alpha", "flake", "zone"])
+          lists <- forAllWith (show . map name) (map (`argument` ListOption) <$> Gen.subsequence ["command", "tags"])
+          declared <- forAllWith (show . map name) (interleave [positionals, singles, lists])
+          let command = ClanCommand { path = ["group", "verb"], description = "", helpText = "", arguments = declared }
+              value a
+                | array a = Array (V.fromList [String (name a <> "-1"), String (name a <> "-2")])
+                | otherwise = String (name a <> "-1")
+          cliArguments command (Map.fromList [(name a, value a) | a <- declared])
+            === ["group", "verb"]
+              <> [name a <> "-1" | a <- positionals]
+              <> concat [["--" <> name a, name a <> "-1"] | a <- singles]
+              <> concat [["--" <> name a, name a <> "-1", name a <> "-2"] | a <- lists]
+      ]
+
+data Placement = Positional | SingleOption | ListOption
+  deriving stock (Eq)
+
+argument :: Text -> Placement -> ClanArgument
+argument n placement =
+  ClanArgument
+    { name = n
+    , help = ""
+    , required = False
+    , positional = placement == Positional
+    , argType = "string"
+    , flags = ["--" <> n | placement /= Positional]
+    , choices = []
+    , array = placement == ListOption
+    }
+
+-- | Mix the lists together, keeping the order within each.
+interleave :: [[a]] -> Gen [a]
+interleave lists = case filter (not . null) lists of
+  [] -> pure []
+  remaining -> do
+    picked <- Gen.int (Range.constant 0 (length remaining - 1))
+    case splitAt picked remaining of
+      (earlier, (x : rest) : later) -> (x :) <$> interleave (earlier <> (rest : later))
+      _ -> pure []
+
+summarizeNarrationTests :: TestTree
+summarizeNarrationTests =
     testGroup
       "summarizeNarration"
       [ testProperty "the result stays within its line and width bounds" $ property $ do
