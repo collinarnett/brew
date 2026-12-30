@@ -2,6 +2,7 @@ module Main (main) where
 
 import MCP.Server
   ( HttpConfig (..)
+  , defaultHttpConfig
   , runMcpServerHttpWithConfig
   , runMcpServerStdio
   )
@@ -47,23 +48,17 @@ main = do
             \ database: the label per 100 g and per serving, the serving\
             \ size, and the ingredient statement."
         }
-      handlers = McpServerHandlers
-        { prompts = Nothing
-        , resources = Nothing
-        , resourceTemplates = Nothing
-        , tools = Just (pure NutritionMcp.listTools, NutritionMcp.callTool env)
-        , completions = Nothing
-        }
+      handlers = noHandlers { tools = Just (NutritionMcp.nutritionTools env) }
 
   case transport of
     Stdio -> runMcpServerStdio info handlers
     Http port ->
       runMcpServerHttpWithConfig
-        HttpConfig
+        defaultHttpConfig
           { httpPort = port
-          , httpHost = "localhost"
-          , httpEndpoint = "/mcp"
-          , httpVerbose = False
+            -- Browsers attach an Origin to these requests and MCP clients do
+            -- not, so an empty list keeps web pages from calling the server.
+          , httpAllowedOrigins = Just []
           }
         info
         handlers

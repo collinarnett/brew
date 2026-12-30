@@ -26,6 +26,7 @@ library
                   , filepath
                   , mcp-server
                   , openfoodfacts
+                  , template-haskell
                   , text
 
 executable nutrition-mcp
@@ -44,9 +45,13 @@ test-suite spec
   main-is:          Spec.hs
   hs-source-dirs:   test
   build-depends:    base
+                  , aeson
+                  , containers
                   , filepath
+                  , mcp-server
                   , nutrition-mcp
                   , openfoodfacts
                   , tasty
                   , tasty-hunit
                   , temporary
+                  , text

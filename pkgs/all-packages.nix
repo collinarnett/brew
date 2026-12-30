@@ -4,7 +4,6 @@ let
   localHsPkgNames = [
     "clan-mcp"
     "openfoodfacts"
-    "nutrition-mcp"
     "proton-mail-mcp"
     "recap-triage"
     "signal-mcp"
@@ -51,6 +50,14 @@ let
     hs-bindgen-runtime = {
       ver = "1.0.0.0";
       sha256 = "sha256-BO80rhqLSrgm0zYU6tiJb6E5XjAXuQd2G/k6lTTNJ6o=";
+    };
+    mcp-protocol = {
+      ver = "0.1.0.0";
+      sha256 = "sha256-FufHJboab9XQCkYlHTr0E/IoKIqJ73jk0e2QLU5fkpY=";
+    };
+    mcp-server = {
+      ver = "0.4.0.0";
+      sha256 = "sha256-/3/gAR4INMAmjsqDNdE1gGN+yFyKICNfRjfrHlo+1xw=";
     };
   };
 in
@@ -123,6 +130,37 @@ in
           dovecot
           openssl
         ]) (localHsPkg hprev "proton-mail-mcp");
+        # Sends the server's instructions where clients look for them. Drop the
+        # patch once https://github.com/drshade/haskell-mcp/pull/54 is released.
+        mcp-protocol = prev.haskell.lib.compose.appendPatch (prev.fetchpatch {
+          url = "https://github.com/drshade/haskell-mcp/commit/fcecaef1c832ababa5a4fccd2bc3c4c28dff1777.patch";
+          relative = "mcp-protocol";
+          includes = [ "src/*" ];
+          hash = "sha256-pcf9nS9pKtFl9n9PqgZsCRI/y8sMdYcU13uQvlT5Tko=";
+        }) (hprev.callHackageDirect (hackageReleases.mcp-protocol // { pkg = "mcp-protocol"; }) { });
+        # Reads stdin as UTF-8 whatever the locale. Drop the patch once
+        # https://github.com/drshade/haskell-mcp/pull/53 is released.
+        mcp-server_0_4 =
+          prev.lib.pipe (hprev.callHackageDirect (hackageReleases.mcp-server // { pkg = "mcp-server"; }) { })
+            (
+              with prev.haskell.lib.compose;
+              [
+                (appendPatch (
+                  prev.fetchpatch {
+                    url = "https://github.com/drshade/haskell-mcp/commit/d3b5b7d6f6d54d7c0939d7e3a5a97223f5e282c8.patch";
+                    relative = "mcp-server";
+                    includes = [ "src/*" ];
+                    hash = "sha256-R2MlFBZHP6urt32CsdOIcdp1BxAKKAjxT0aUniUQJEc=";
+                  }
+                ))
+                # Two recorded responses hold the instructions placement that the
+                # mcp-protocol patch corrects.
+                (overrideCabal { testFlags = [ "--skip=legacy/initialize" ]; })
+              ]
+            );
+        nutrition-mcp = hprev.callCabal2nix "nutrition-mcp" ./nutrition-mcp {
+          mcp-server = hfinal.mcp-server_0_4;
+        };
         mcp-server = hprev.callCabal2nix "mcp-server" (prev.fetchFromGitHub {
           owner = "collinarnett";
           repo = "haskell-mcp-server";
