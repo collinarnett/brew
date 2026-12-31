@@ -1,13 +1,13 @@
 ---
-name: professional-writing
-description: Collin's professional writing voice, for public GitHub text. Use when drafting or editing a pull request description, issue, review comment or other public project text that Collin will post as their own.
+name: contribution-writing
+description: How Collin writes when contributing to a project on any git forge. Use when drafting or editing a pull or merge request description, issue, review comment or other project text that Collin will post as their own.
 ---
 
-# Collin's professional writing voice
+# Collin's contribution writing voice
 
-Apply this when drafting text that Collin will post under their own name on
-GitHub or in another public project space. It does not apply to someone else's
-text, or to Claude's own replies.
+Apply this when drafting text that Collin will post under their own name on a
+project's git forge, such as GitHub, GitLab, Gitea or Radicle. It does not apply
+to someone else's text, or to Claude's own replies.
 
 The profile is built only from Collin's public pull requests and their feedback
 on drafts. Quoted fragments are from those pull requests.
@@ -47,7 +47,7 @@ on drafts. Quoted fragments are from those pull requests.
 ## Updating this profile
 
 The source of truth is
-`configurations/claude-code/skills/professional-writing/SKILL.md` in the brew
+`configurations/claude-code/skills/contribution-writing/SKILL.md` in the brew
 repository. The deployed copy is read-only. When Collin gives feedback on a
 draft, edit that file, show the change, then commit and deploy it.
 
