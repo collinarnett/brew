@@ -128,6 +128,10 @@ in
               "--client-id=${name}"
               "--client-secret-file=%d/client_secret"
               "--cookie-secret-file=%d/cookie_secret"
+              # A browser sends a cookie set for the parent domain to every
+              # host under it. A name unique to this application keeps the
+              # proxy from reading a session it cannot verify.
+              "--cookie-name=_oauth2_proxy_${name}"
               "--redirect-url=https://${instance.host}/oauth2/callback"
               "--code-challenge-method=S256"
               "--skip-provider-button=true"
