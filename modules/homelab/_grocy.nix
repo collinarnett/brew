@@ -26,6 +26,10 @@ in
         Setting('FEATURE_FLAG_EQUIPMENT', false);
         Setting('AUTH_CLASS', 'Grocy\Middleware\Auth\ReverseProxyAuthMiddleware');
         Setting('REVERSE_PROXY_AUTH_HEADER', 'X-User');
+        // Grocy creates an account the first time the proxy names a
+        // person and gives it these permissions, which default to ADMIN.
+        // Anything further is granted per user under Manage users.
+        Setting('DEFAULT_PERMISSIONS', ['STOCK', 'SHOPPINGLIST', 'RECIPES', 'USERS_EDIT_SELF']);
         DefaultUserSetting('night_mode', 'off');
       '';
     };
