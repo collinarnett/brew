@@ -9,54 +9,10 @@ let
   cfg = config.brew.homelab;
   vars = config.clan.core.vars.generators;
   acmeDir = config.security.acme.certs."idm.${cfg.domain}".directory;
-  provision = config.services.kanidm.provision;
   userAndAdmin.roles = [
     "user"
     "admin"
   ];
-
-  # Prints the link where a person sets up their sign-in. Kanidm stores no
-  # credential for a person it has only been told about.
-  invite = pkgs.writeShellApplication {
-    name = "homelab-invite";
-    runtimeInputs = [
-      config.services.kanidm.package
-      pkgs.coreutils
-    ];
-    text = ''
-      people=(${lib.escapeShellArgs (lib.attrNames cfg.users)})
-      usage() {
-        echo "usage: homelab-invite <username> [valid-for-seconds]" >&2
-        echo "people: ''${people[*]}" >&2
-        exit 2
-      }
-      [ $# -ge 1 ] && [ $# -le 2 ] || usage
-      person=$1
-      # Kanidm accepts 300 to 86400 seconds.
-      ttl=''${2:-86400}
-      known=false
-      for name in "''${people[@]}"; do
-        [ "$name" = "$person" ] && known=true
-      done
-      if ! $known; then
-        echo "homelab-invite: $person is not in brew.homelab.users" >&2
-        usage
-      fi
-      password_file=${lib.escapeShellArg provision.idmAdminPasswordFile}
-      if [ ! -r "$password_file" ]; then
-        echo "homelab-invite: cannot read $password_file; run it as root" >&2
-        exit 1
-      fi
-      # The CLI keeps its login token under ~/.cache.
-      HOME=$(mktemp -d)
-      export HOME
-      trap 'rm -rf "$HOME"' EXIT
-      export KANIDM_URL=${lib.escapeShellArg provision.instanceUrl}
-      export KANIDM_NAME=idm_admin
-      KANIDM_PASSWORD=$(< "$password_file") kanidm login
-      kanidm person credential create-reset-token --ttl "$ttl" "$person"
-    '';
-  };
 in
 {
   config = mkIf (cfg.enable && cfg.kanidm.enable) {
@@ -67,8 +23,6 @@ in
       openproject = mkIf cfg.openproject.enable userAndAdmin;
       home-assistant = mkIf cfg.home-assistant.enable userAndAdmin;
     };
-
-    environment.systemPackages = [ invite ];
 
     clan.core.vars.generators.kanidm_admin_password = {
       files.kanidm_admin_password.owner = "kanidm";
@@ -120,6 +74,12 @@ in
 
     services.kanidm = {
       package = pkgs.kanidmWithSecretProvisioning_1_12;
+      # The kanidm CLI, pointed at this server. A person kanidm has only
+      # been told about holds no credential until someone runs
+      # `kanidm person credential create-reset-token <username>` and hands
+      # them the link.
+      client.enable = true;
+      client.settings.uri = "https://idm.${cfg.domain}";
       server.enable = true;
       server.settings = {
         origin = "https://idm.${cfg.domain}";

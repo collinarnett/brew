@@ -118,8 +118,9 @@
             The value ends up world-readable in the Nix store. Where the
             configuration is public, set it from a private module.
 
-            A new person has no credentials; `homelab-invite <username>`
-            prints the link where they enrol a passkey or password.
+            A new person has no credentials; `kanidm person credential
+            create-reset-token <username>` prints the link where they enrol
+            a passkey or password.
           '';
           type = types.attrsOf (
             types.submodule ({
