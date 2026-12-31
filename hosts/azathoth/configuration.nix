@@ -96,6 +96,7 @@
           "0x4ce175b71ff80000" = "Router and ONT";
           "0x4ce175b6b6730000" = "Bedroom Desk";
           "0x4ce175b6bb510000" = "Bedroom Media Center";
+          "0xa4c138518ea9d9d0" = "Couch Powerstrip";
         };
       };
       sparkyfitness.enable = true;
