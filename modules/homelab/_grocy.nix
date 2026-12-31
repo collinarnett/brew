@@ -9,6 +9,12 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.grocy.enable) {
+    # Grocy keeps one household's data, shared by every user it has.
+    brew.homelab.forwardAuth.grocy = {
+      host = "grocy.${cfg.domain}";
+      displayName = "Grocy";
+    };
+
     services.grocy = {
       enable = true;
       hostName = "grocy.${cfg.domain}";

@@ -136,9 +136,11 @@
             # must answer whether or not anyone is logged in.
             users.users.${config.brew.user}.linger = true;
 
+            # The connectors act as the machine's owner in mail, messages and
+            # the rest, so access to them is a grant of its own.
+            brew.homelab.apps.claude-connectors = { };
+
             services.kanidm.provision = {
-              groups.mcp_users = { };
-              persons.trexd.groups = [ "mcp_users" ];
               # A confidential client: claude.ai and the token check share its
               # secret, and kanidm still enforces PKCE.
               systems.oauth2.${clientId} = {
@@ -147,7 +149,7 @@
                 originUrl = "https://claude.ai/api/mcp/auth_callback";
                 originLanding = "https://claude.ai";
                 preferShortUsername = true;
-                scopeMaps.mcp_users = [
+                scopeMaps.${config.brew.homelab.apps.claude-connectors.userGroup} = [
                   "openid"
                   "offline_access"
                 ];

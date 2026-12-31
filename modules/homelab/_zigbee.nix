@@ -192,7 +192,12 @@ in
     };
 
     # The frontend has no accounts of its own and can pair, rename and
-    # remove devices; oauth2-proxy gates this vhost.
+    # remove devices.
+    brew.homelab.forwardAuth.zigbee = {
+      inherit host;
+      displayName = "Zigbee2MQTT";
+    };
+
     services.nginx.virtualHosts.${host} = {
       enableACME = true;
       # DNS-01 through the acme defaults; HTTP-01 cannot reach this host.

@@ -47,6 +47,114 @@
             subdomain of it, and the certificates follow.
           '';
         };
+        apps = mkOption {
+          internal = true;
+          default = { };
+          description = ''
+            Applications people can be given access to. Each service
+            registers itself here, and kanidm gets a group per role.
+          '';
+          type = types.attrsOf (
+            types.submodule (
+              { name, config, ... }:
+              let
+                # Kanidm group names are conventionally snake_case.
+                stem = lib.replaceStrings [ "-" ] [ "_" ] name;
+              in
+              {
+                options = {
+                  roles = mkOption {
+                    type = types.listOf (
+                      types.enum [
+                        "user"
+                        "admin"
+                      ]
+                    );
+                    default = [ "user" ];
+                    description = "Roles the application distinguishes.";
+                  };
+                  userGroup = mkOption {
+                    type = types.str;
+                    readOnly = true;
+                    default = "${stem}_users";
+                    description = "Kanidm group whose members may sign in.";
+                  };
+                  adminGroup = mkOption {
+                    type = types.str;
+                    readOnly = true;
+                    default = "${stem}_admins";
+                    description = "Kanidm group whose members administer the application.";
+                  };
+                  groupsFor = mkOption {
+                    type = types.functionTo (types.listOf types.str);
+                    readOnly = true;
+                    default = role: [ config.userGroup ] ++ lib.optional (role == "admin") config.adminGroup;
+                    description = "Kanidm groups a person holding the given role belongs to.";
+                  };
+                };
+              }
+            )
+          );
+        };
+        users = mkOption {
+          default = { };
+          example = lib.literalExpression ''
+            {
+              alice = {
+                displayName = "Alice";
+                mailAddress = "alice@example.com";
+                access = {
+                  jellyfin = "user";
+                  kavita = "admin";
+                };
+              };
+            }
+          '';
+          description = ''
+            People with a kanidm account, keyed by username, and the
+            applications each may use. An application left out of
+            `access` refuses the person at kanidm's sign-in.
+
+            The value ends up world-readable in the Nix store. Where the
+            configuration is public, set it from a private module.
+
+            A new person has no credentials; `homelab-invite <username>`
+            prints the link where they enrol a passkey or password.
+          '';
+          type = types.attrsOf (
+            types.submodule ({
+              options = {
+                displayName = mkOption {
+                  type = types.str;
+                  example = "Alice";
+                  description = "Name shown in kanidm and the applications.";
+                };
+                mailAddress = mkOption {
+                  type = types.str;
+                  example = "alice@example.com";
+                  description = ''
+                    The person's mail address. Kavita, OpenProject,
+                    SparkyFitness and Monica key their account on it.
+                  '';
+                };
+                access = mkOption {
+                  default = { };
+                  description = "Role the person holds in each application.";
+                  type = types.submodule {
+                    options = lib.mapAttrs (
+                      app: appCfg:
+                      mkOption {
+                        type = types.nullOr (types.enum appCfg.roles);
+                        default = null;
+                        description = "Role in ${app}; null for no access.";
+                      }
+                    ) cfg.apps;
+                  };
+                };
+              };
+            })
+          );
+        };
         crowdsec = mkOption {
           default = { };
           type = types.submodule {
@@ -129,6 +237,17 @@
           type = types.submodule {
             options = {
               enable = mkEnableOption "kavita";
+              libraries = mkOption {
+                # Kanidm accepts no other characters in a claim value.
+                type = types.listOf (types.strMatching "[0-9a-zA-Z_]+([:-][0-9a-zA-Z_]+)*");
+                example = [ "Books" ];
+                description = ''
+                  Libraries people with the user role can read, named
+                  exactly as Kavita shows them. Kavita gives a person no
+                  library that kanidm does not name, and kanidm cannot
+                  name one with a space in it.
+                '';
+              };
             };
           };
         };

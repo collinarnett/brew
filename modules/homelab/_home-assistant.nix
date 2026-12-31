@@ -77,7 +77,7 @@ in
           id_token_signing_alg = "ES256";
           # Kanidm names groups by SPN in the groups claim. The role is
           # only read when a user signs in for the first time.
-          roles.admin = "home_assistant_admins@idm.${cfg.domain}";
+          roles.admin = "${cfg.apps.home-assistant.adminGroup}@idm.${cfg.domain}";
           features = {
             # nginx forwards no scheme (see the vhost below), so the
             # callback URL has to be told it is https.

@@ -163,6 +163,11 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.homepage.enable) {
+    brew.homelab.forwardAuth.homepage = {
+      host = "home.${cfg.domain}";
+      displayName = "Homepage";
+    };
+
     services.nginx.virtualHosts."home.${cfg.domain}" = {
       enableACME = true;
       # DNS-01 through the acme defaults; HTTP-01 cannot reach this host.

@@ -26,8 +26,10 @@ in
       hostname = host;
       appKeyFile = config.clan.core.vars.generators.monica_app_key.files.monica_app_key.path;
       database.createLocally = true;
-      # The one account is created with `monica account:create`; it signs in
-      # through kanidm from then on.
+      # Each person's account is created with `monica account:create` under
+      # their kanidm mail address, and they sign in through kanidm from then
+      # on. Accounts do not see each other's contacts. A person kanidm lets
+      # through who has no account lands on a login form nothing satisfies.
       config.APP_DISABLE_SIGNUP = true;
       nginx = {
         forceSSL = true;
@@ -92,6 +94,9 @@ in
       };
     };
 
-    services.oauth2-proxy.nginx.virtualHosts.${host} = { };
+    brew.homelab.forwardAuth.monica = {
+      inherit host;
+      displayName = "Monica";
+    };
   };
 }

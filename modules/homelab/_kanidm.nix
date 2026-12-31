@@ -9,9 +9,67 @@ let
   cfg = config.brew.homelab;
   vars = config.clan.core.vars.generators;
   acmeDir = config.security.acme.certs."idm.${cfg.domain}".directory;
+  provision = config.services.kanidm.provision;
+  userAndAdmin.roles = [
+    "user"
+    "admin"
+  ];
+
+  # Prints the link where a person sets up their sign-in. Kanidm stores no
+  # credential for a person it has only been told about.
+  invite = pkgs.writeShellApplication {
+    name = "homelab-invite";
+    runtimeInputs = [
+      config.services.kanidm.package
+      pkgs.coreutils
+    ];
+    text = ''
+      people=(${lib.escapeShellArgs (lib.attrNames cfg.users)})
+      usage() {
+        echo "usage: homelab-invite <username> [valid-for-seconds]" >&2
+        echo "people: ''${people[*]}" >&2
+        exit 2
+      }
+      [ $# -ge 1 ] && [ $# -le 2 ] || usage
+      person=$1
+      # Kanidm accepts 300 to 86400 seconds.
+      ttl=''${2:-86400}
+      known=false
+      for name in "''${people[@]}"; do
+        [ "$name" = "$person" ] && known=true
+      done
+      if ! $known; then
+        echo "homelab-invite: $person is not in brew.homelab.users" >&2
+        usage
+      fi
+      password_file=${lib.escapeShellArg provision.idmAdminPasswordFile}
+      if [ ! -r "$password_file" ]; then
+        echo "homelab-invite: cannot read $password_file; run it as root" >&2
+        exit 1
+      fi
+      # The CLI keeps its login token under ~/.cache.
+      HOME=$(mktemp -d)
+      export HOME
+      trap 'rm -rf "$HOME"' EXIT
+      export KANIDM_URL=${lib.escapeShellArg provision.instanceUrl}
+      export KANIDM_NAME=idm_admin
+      KANIDM_PASSWORD=$(< "$password_file") kanidm login
+      kanidm person credential create-reset-token --ttl "$ttl" "$person"
+    '';
+  };
 in
 {
   config = mkIf (cfg.enable && cfg.kanidm.enable) {
+    brew.homelab.apps = {
+      kavita = mkIf cfg.kavita.enable userAndAdmin;
+      jellyfin = mkIf cfg.jellyfin.enable userAndAdmin;
+      sparkyfitness = mkIf cfg.sparkyfitness.enable userAndAdmin;
+      openproject = mkIf cfg.openproject.enable userAndAdmin;
+      home-assistant = mkIf cfg.home-assistant.enable userAndAdmin;
+    };
+
+    environment.systemPackages = [ invite ];
+
     clan.core.vars.generators.kanidm_admin_password = {
       files.kanidm_admin_password.owner = "kanidm";
       runtimeInputs = [ pkgs.coreutils ];
@@ -80,29 +138,22 @@ in
         adminPasswordFile = vars.kanidm_admin_password.files.kanidm_admin_password.path;
         idmAdminPasswordFile = vars.kanidm_idm_admin_password.files.kanidm_idm_admin_password.path;
 
-        groups = {
-          homelab_users = { };
-          kavita_admin = { };
-          jellyfin_admins = { };
-          jellyfin_users = { };
-          sparkyfitness_admins = { };
-          openproject_admins = { };
-          home_assistant_admins = { };
-        };
+        # A group per application and role. Each client below grants its
+        # scopes to its own user group, so kanidm refuses anyone outside
+        # it and shows a person only their applications.
+        groups = lib.genAttrs (lib.concatMap (app: lib.concatMap app.groupsFor app.roles) (
+          lib.attrValues cfg.apps
+        )) (_: { });
 
-        persons.trexd = {
-          displayName = "Trexd";
-          mailAddresses = [ "collin@arnett.it" ];
-          groups = [
-            "homelab_users"
-            "kavita_admin"
-            "jellyfin_admins"
-            "jellyfin_users"
-            "sparkyfitness_admins"
-            "openproject_admins"
-            "home_assistant_admins"
-          ];
-        };
+        persons = lib.mapAttrs (_: user: {
+          inherit (user) displayName;
+          mailAddresses = [ user.mailAddress ];
+          groups = lib.concatLists (
+            lib.mapAttrsToList (
+              app: role: lib.optionals (role != null) (cfg.apps.${app}.groupsFor role)
+            ) user.access
+          );
+        }) cfg.users;
 
         systems.oauth2.kavita = mkIf cfg.kavita.enable {
           displayName = "Kavita";
@@ -110,16 +161,25 @@ in
           originLanding = "https://books.${cfg.domain}";
           basicSecretFile = vars.kavita_oidc_client_secret.files.kavita_oidc_client_secret.path;
           preferShortUsername = true;
-          scopeMaps.homelab_users = [
+          scopeMaps.${cfg.apps.kavita.userGroup} = [
             "openid"
             "profile"
             "email"
             "offline_access"
           ];
-          # Kavita reads roles from the "groups" claim with prefix "kavita-".
+          # Kavita reads roles from the "groups" claim with prefix "kavita-",
+          # at each sign-in. It turns away a person holding neither Login
+          # nor Admin, and shows one without Admin only the libraries
+          # named here.
           claimMaps.groups = {
             joinType = "array";
-            valuesByGroup.kavita_admin = [ "kavita-Admin" ];
+            valuesByGroup = {
+              ${cfg.apps.kavita.userGroup} = [
+                "kavita-Login"
+              ]
+              ++ map (library: "kavita-library-${library}") cfg.kavita.libraries;
+              ${cfg.apps.kavita.adminGroup} = [ "kavita-Admin" ];
+            };
           };
         };
 
@@ -132,7 +192,7 @@ in
           # jellyfin-plugin-sso cannot validate ES256 tokens; legacy RS256
           # crypto is required.
           enableLegacyCrypto = true;
-          scopeMaps.homelab_users = [
+          scopeMaps.${cfg.apps.jellyfin.userGroup} = [
             "openid"
             "profile"
             "email"
@@ -142,8 +202,8 @@ in
           claimMaps.groups = {
             joinType = "array";
             valuesByGroup = {
-              jellyfin_admins = [ "jellyfin-admins" ];
-              jellyfin_users = [ "jellyfin-users" ];
+              ${cfg.apps.jellyfin.adminGroup} = [ "jellyfin-admins" ];
+              ${cfg.apps.jellyfin.userGroup} = [ "jellyfin-users" ];
             };
           };
         };
@@ -154,7 +214,7 @@ in
           originLanding = "https://fitness.${cfg.domain}";
           basicSecretFile = vars.sparkyfitness.files.oidc_client_secret.path;
           preferShortUsername = true;
-          scopeMaps.homelab_users = [
+          scopeMaps.${cfg.apps.sparkyfitness.userGroup} = [
             "openid"
             "profile"
             "email"
@@ -163,7 +223,7 @@ in
           # SparkyFitness admin role at each sign-in and lose it otherwise.
           claimMaps.groups = {
             joinType = "array";
-            valuesByGroup.sparkyfitness_admins = [ "sparkyfitness-admins" ];
+            valuesByGroup.${cfg.apps.sparkyfitness.adminGroup} = [ "sparkyfitness-admins" ];
           };
         };
 
@@ -175,7 +235,7 @@ in
           preferShortUsername = true;
           # OpenProject's OIDC client sends no PKCE challenge.
           allowInsecureClientDisablePkce = true;
-          scopeMaps.homelab_users = [
+          scopeMaps.${cfg.apps.openproject.userGroup} = [
             "openid"
             "profile"
             "email"
@@ -184,7 +244,7 @@ in
           # claim; OpenProject reads its value as a boolean.
           claimMaps.openproject_admin = {
             joinType = "ssv";
-            valuesByGroup.openproject_admins = [ "true" ];
+            valuesByGroup.${cfg.apps.openproject.adminGroup} = [ "true" ];
           };
         };
 
@@ -198,26 +258,11 @@ in
           preferShortUsername = true;
           # The groups scope carries the SPN auth_oidc's admin role
           # matches against.
-          scopeMaps.homelab_users = [
+          scopeMaps.${cfg.apps.home-assistant.userGroup} = [
             "openid"
             "profile"
             "email"
             "groups"
-          ];
-        };
-
-        systems.oauth2.forward-auth = {
-          displayName = "Forward Auth";
-          # The nginx integration routes every sign-in through the shared
-          # auth domain, so this is the only redirect target.
-          originUrl = "https://home.${cfg.domain}/oauth2/callback";
-          originLanding = "https://home.${cfg.domain}";
-          basicSecretFile = vars.oauth2_proxy.files.oauth2_proxy_client_secret.path;
-          preferShortUsername = true;
-          scopeMaps.homelab_users = [
-            "openid"
-            "profile"
-            "email"
           ];
         };
       };

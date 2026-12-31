@@ -9,6 +9,13 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.rqbit.enable) {
+    # rqbit has no accounts; whoever passes sign-in can add and delete
+    # torrents.
+    brew.homelab.forwardAuth.rqbit = {
+      host = "torrents.${cfg.domain}";
+      displayName = "rqbit";
+    };
+
     services.rqbit = {
       enable = true;
       # Bind to loopback only; public access is mediated by nginx.

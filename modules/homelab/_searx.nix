@@ -10,6 +10,11 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.searx.enable) {
+    brew.homelab.forwardAuth.searx = {
+      host = "search.${cfg.domain}";
+      displayName = "SearXNG";
+    };
+
     clan.core.vars.generators.searx_environment = {
       files.searx_environment = { };
       runtimeInputs = [ pkgs.coreutils ];

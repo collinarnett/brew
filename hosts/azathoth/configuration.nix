@@ -83,7 +83,10 @@
       nginx.enable = true;
       jellyfin.enable = true;
       kanidm.enable = true;
-      kavita.enable = true;
+      kavita = {
+        enable = true;
+        libraries = [ "Books" ];
+      };
       monica.enable = true;
       openproject.enable = true;
       grocy.enable = true;
